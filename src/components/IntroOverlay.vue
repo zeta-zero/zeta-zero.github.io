@@ -36,24 +36,11 @@ onMounted(() => {
       height="120"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <!-- Leaf blade shape -->
-      <path
-        d="M60 10 C30 20 5 50 15 80 C25 110 55 115 60 85 C65 115 95 110 105 80 C115 50 90 20 60 10Z"
-        fill="var(--card-green)"
-        stroke="var(--c-text-heading)"
-        stroke-width="2"
-      />
-      <!-- Stem -->
-      <line
-        x1="60" y1="85" x2="60" y2="115"
-        stroke="var(--c-text-heading)"
-        stroke-width="2.5"
-        stroke-linecap="round"
-      />
-      <!-- Branch lines -->
-      <path d="M60 95 L45 105" stroke="var(--c-text-heading)" stroke-width="2" stroke-linecap="round" />
-      <path d="M60 95 L75 105" stroke="var(--c-text-heading)" stroke-width="2" stroke-linecap="round" />
-      <path d="M60 85 L50 100" stroke="var(--c-text-heading)" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M60 9 94 24 107 62 86 91 60 102 33 91 13 62 27 25Z" fill="#58a77b" />
+      <path d="M60 9 94 24 67 58 27 25Z" fill="#a5d9a8" />
+      <path d="M27 25 67 58 33 91 13 62Z" fill="#79c18f" />
+      <path d="M67 58 107 62 86 91 60 102 33 91Z" fill="#398d6b" />
+      <path d="M60 102 60 117" stroke="#6f5847" stroke-width="4" stroke-linecap="round" />
     </svg>
 
     <!-- Phase 2: Island silhouette reveal -->
@@ -65,13 +52,15 @@ onMounted(() => {
         height="200"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <!-- Island body: rounded ellipse -->
-        <ellipse cx="150" cy="130" rx="120" ry="60" fill="var(--c-text-muted)" opacity="0.25" />
-        <!-- Tree: trunk + canopy -->
-        <rect x="145" y="50" width="10" height="70" rx="3" fill="var(--c-text-muted)" opacity="0.25" />
-        <ellipse cx="150" cy="45" rx="35" ry="30" fill="var(--c-text-muted)" opacity="0.3" />
-        <ellipse cx="135" cy="55" rx="20" ry="18" fill="var(--c-text-muted)" opacity="0.22" />
-        <ellipse cx="165" cy="52" rx="18" ry="16" fill="var(--c-text-muted)" opacity="0.22" />
+        <path d="M29 135 98 103 204 105 273 136 212 169 88 165Z" fill="#a2d4a1" />
+        <path d="M29 135 88 165 212 169 212 183 88 179 29 148Z" fill="#6aad7e" />
+        <path d="M212 169 273 136 273 149 212 183Z" fill="#468e6e" />
+        <path d="M143 110 145 52 158 52 163 113Z" fill="#987052" />
+        <path d="M99 55 124 23 162 17 198 44 205 78 177 104 130 100 103 82Z" fill="#58a77b" />
+        <path d="M124 23 162 17 154 61 99 55Z" fill="#a2d4a1" />
+        <path d="M162 17 198 44 205 78 154 61Z" fill="#82c893" />
+        <path d="M99 55 154 61 130 100 103 82Z" fill="#78bd8c" />
+        <path d="M154 61 205 78 177 104 130 100Z" fill="#408a69" />
       </svg>
     </div>
 
@@ -96,7 +85,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #5a4a3a;
+  background: #347b62;
   font-family: var(--font-body);
   overflow: hidden;
 }

@@ -48,19 +48,22 @@ html, body {
 
 .app-shell {
   min-height: 100vh;
-  background: var(--c-bg-page);
+  background:
+    radial-gradient(circle at 8% 18%, #e8f2dd 0, transparent 26%),
+    radial-gradient(circle at 92% 35%, #fce9cf 0, transparent 28%),
+    var(--c-bg-page);
 }
 
 .view-container {
-  max-width: 1100px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: var(--space-xl) var(--space-lg);
+  padding: 40px var(--space-lg) 96px;
   min-height: calc(100vh - 60px);
 }
 
 @media (max-width: 768px) {
   .view-container {
-    padding: var(--space-md);
+    padding: 24px var(--space-md) 64px;
     min-height: calc(100vh - 50px);
   }
 }

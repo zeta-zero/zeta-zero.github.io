@@ -5,6 +5,13 @@
     <div id="back-body">
 
         <div id="content">
+            <div class="game2048-top-bar">
+                <router-link to="/relax" class="btn-3d btn-3d-mint back-beach-link">
+                    <span class="back-arrow">←</span>
+                    <span>返回休憩沙滩</span>
+                </router-link>
+            </div>
+
             <div class="heading">
                 <h1 class="title">2048</h1>
                 <div class="scores-container">
@@ -46,6 +53,39 @@
 
 <style>
 @import './game_2048.css';
+.game2048-top-bar {
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+}
+
+.back-beach-link {
+    text-decoration: none;
+    font-size: 0.88rem;
+    padding: 8px 16px;
+    border-radius: 12px 16px 12px 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #ffffff !important;
+}
+
+.back-beach-link,
+.back-beach-link:visited,
+.back-beach-link:hover,
+.back-beach-link:active,
+.back-beach-link * {
+    color: #ffffff !important;
+}
+
+.back-beach-link .back-arrow {
+    font-weight: 800;
+    transition: transform 0.2s ease;
+}
+
+.back-beach-link:hover .back-arrow {
+    transform: translateX(-3px);
+}
 </style>
 
 

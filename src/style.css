@@ -1,7 +1,4 @@
-/* ============================================================
-   Animal Crossing: New Horizons Island — Design System v2
-   Based on animal-island-ui DESIGN_PROMPT
-   ============================================================ */
+/* Cute Stylized Low Poly island design system */
 
 /* --- Google Fonts --- */
 @import url('https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Zen+Maru+Gothic:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap');
@@ -11,18 +8,18 @@
    ============================================================ */
 :root {
   /* Core colors — NEVER pure white #fff or pure black #000 */
-  --c-bg-page: #f8f8f0;
-  --c-bg-content: rgb(247, 243, 223);
-  --c-bg-warm: #F8F4E8;
-  --c-text-body: #725d42;
-  --c-text-heading: #794f27;
-  --c-text-muted: #9f927d;
-  --c-text-light: #b8a890;
+  --c-bg-page: #fff8e9;
+  --c-bg-content: #fffdf5;
+  --c-bg-warm: #fff9ec;
+  --c-text-body: #62574d;
+  --c-text-heading: #493d38;
+  --c-text-muted: #776b60;
+  --c-text-light: #928477;
 
   /* Accent */
-  --c-accent-mint: #19c8b9;
-  --c-accent-yellow: #ffcc00;
-  --c-focus: #ffcc00;
+  --c-accent-mint: #327a66;
+  --c-accent-yellow: #f3bc65;
+  --c-focus: #246f9c;
 
   /* Semantic */
   --c-success: #82b96e;
@@ -30,28 +27,28 @@
   --c-error: #e06c5c;
 
   /* 3D Button shadows */
-  --c-shadow-btn: #bdaea0;
-  --c-border-input: #d4c9b4;
-  --c-border-card: #e0d5c0;
+  --c-shadow-btn: #d5bfa6;
+  --c-border-input: #d8c7ae;
+  --c-border-card: #e6d8c1;
 
   /* Sidebar */
-  --c-sidebar-active: #B7C6E5;
-  --c-sidebar-hover: rgba(183, 198, 229, 0.4);
+  --c-sidebar-active: #d6eddf;
+  --c-sidebar-hover: #eef5e8;
 
   /* NookPhone Card Palette (13 colors) */
-  --card-default: rgb(247, 243, 223);
-  --card-pink: #f8a6b2;
-  --card-purple: #b77dee;
-  --card-blue: #889df0;
-  --card-yellow: #f7cd67;
-  --card-orange: #e59266;
-  --card-teal: #82d5bb;
-  --card-green: #8ac68a;
-  --card-red: #fc736d;
-  --card-lime: #d1da49;
-  --card-brown: #c4a882;
-  --card-sky: #a4d8f0;
-  --card-lavender: #c4b5e8;
+  --card-default: #fffdf5;
+  --card-pink: #f5c7bd;
+  --card-purple: #d6c5e7;
+  --card-blue: #adc9e0;
+  --card-yellow: #f5d88d;
+  --card-orange: #f3b68b;
+  --card-teal: #a8d9cb;
+  --card-green: #86c99a;
+  --card-red: #ebaaa2;
+  --card-lime: #c9d995;
+  --card-brown: #c7a989;
+  --card-sky: #8ecbd6;
+  --card-lavender: #d6cce9;
 
   /* Typography */
   --font-display: 'Nunito', 'Zen Maru Gothic', 'Noto Sans SC', sans-serif;
@@ -59,9 +56,9 @@
 
   /* Radii — NEVER 0px on interactive elements */
   --radius-pill: 50px;
-  --radius-card: 20px;
-  --radius-organic: 40px 35px 45px 38px / 38px 45px 35px 40px;
-  --radius-sm: 12px;
+  --radius-card: 18px 26px 20px 24px;
+  --radius-organic: 28px 38px 24px 34px;
+  --radius-sm: 10px;
 
   /* Spacing */
   --space-xs: 4px;
@@ -149,7 +146,7 @@ a:hover {
   color: var(--c-text-heading);
   background: var(--c-bg-content);
   border: 2px solid var(--c-shadow-btn);
-  border-radius: var(--radius-pill);
+  border-radius: 12px 18px 12px 18px;
   padding: 10px 24px;
   cursor: pointer;
   box-shadow: 0 5px 0 0 var(--c-shadow-btn);
@@ -180,12 +177,12 @@ a:hover {
 /* Colored 3D button variants */
 .btn-3d-mint {
   background: var(--c-accent-mint);
-  border-color: #14a89b;
+  border-color: #205d4e;
   color: #fff;
-  box-shadow: 0 5px 0 0 #14a89b;
+  box-shadow: 0 5px 0 0 #205d4e;
 }
-.btn-3d-mint:hover { box-shadow: 0 6px 0 0 #14a89b; }
-.btn-3d-mint:active { box-shadow: 0 1px 0 0 #14a89b; }
+.btn-3d-mint:hover { box-shadow: 0 6px 0 0 #205d4e; }
+.btn-3d-mint:active { box-shadow: 0 1px 0 0 #205d4e; }
 
 .btn-3d-yellow {
   background: var(--card-yellow);
@@ -198,12 +195,12 @@ a:hover {
 
 .btn-3d-teal {
   background: var(--card-teal);
-  border-color: #5fa892;
-  color: #fff;
-  box-shadow: 0 5px 0 0 #5fa892;
+  border-color: #83b9aa;
+  color: #294f45;
+  box-shadow: 0 5px 0 0 #83b9aa;
 }
-.btn-3d-teal:hover { box-shadow: 0 6px 0 0 #5fa892; }
-.btn-3d-teal:active { box-shadow: 0 1px 0 0 #5fa892; }
+.btn-3d-teal:hover { box-shadow: 0 6px 0 0 #83b9aa; }
+.btn-3d-teal:active { box-shadow: 0 1px 0 0 #83b9aa; }
 
 /* ============================================================
    Input — Pill shape with 3D shadow
@@ -240,15 +237,15 @@ select:focus {
 .card {
   background: var(--card-default);
   border-radius: var(--radius-card);
-  border: 3px solid var(--c-border-card);
+  border: 2px solid var(--c-border-card);
   padding: var(--space-lg);
-  box-shadow: 0 4px 0 0 rgba(189, 174, 160, 0.25);
+  box-shadow: 0 7px 0 0 rgba(151, 119, 83, 0.14);
   transition: transform var(--transition-bounce), box-shadow var(--transition-smooth);
 }
 
 .card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 0 0 rgba(189, 174, 160, 0.35);
+  transform: translateY(-3px);
+  box-shadow: 0 10px 0 0 rgba(151, 119, 83, 0.16);
 }
 
 .card-organic {
@@ -256,18 +253,18 @@ select:focus {
 }
 
 /* 13 NookPhone color card variants */
-.card-pink    { background: var(--card-pink); border-color: #e88b98; }
-.card-purple  { background: var(--card-purple); border-color: #9b60d8; }
-.card-blue    { background: var(--card-blue); border-color: #6b7fd8; }
-.card-yellow  { background: var(--card-yellow); border-color: #d4a840; }
-.card-orange  { background: var(--card-orange); border-color: #c97a50; }
-.card-teal    { background: var(--card-teal); border-color: #5fa892; }
-.card-green   { background: var(--card-green); border-color: #6aa86a; }
-.card-red     { background: var(--card-red); border-color: #e05a53; }
-.card-lime    { background: var(--card-lime); border-color: #b3bc30; }
-.card-brown   { background: var(--card-brown); border-color: #a89068; }
-.card-sky     { background: var(--card-sky); border-color: #80b8d8; }
-.card-lavender { background: var(--card-lavender); border-color: #a898d0; }
+.card-pink    { background: var(--card-pink); border-color: #dfa9a1; }
+.card-purple  { background: var(--card-purple); border-color: #bca8d3; }
+.card-blue    { background: var(--card-blue); border-color: #8faccc; }
+.card-yellow  { background: var(--card-yellow); border-color: #dabd75; }
+.card-orange  { background: var(--card-orange); border-color: #d69a72; }
+.card-teal    { background: var(--card-teal); border-color: #83b9aa; }
+.card-green   { background: var(--card-green); border-color: #65ad7b; }
+.card-red     { background: var(--card-red); border-color: #d48d84; }
+.card-lime    { background: var(--card-lime); border-color: #afc278; }
+.card-brown   { background: var(--card-brown); border-color: #ad8e71; }
+.card-sky     { background: var(--card-sky); border-color: #72afba; }
+.card-lavender { background: var(--card-lavender); border-color: #b8abd0; }
 
 /* ============================================================
    Speech Bubble — Organic blob shape
@@ -316,7 +313,7 @@ select:focus {
   color: var(--c-text-heading);
   background: var(--c-bg-content);
   border: 1.5px solid var(--c-border-card);
-  border-radius: var(--radius-pill);
+  border-radius: 7px 10px 7px 9px;
   padding: 2px 10px;
   white-space: nowrap;
 }
@@ -476,8 +473,37 @@ select:focus {
    Selection
    ============================================================ */
 ::selection {
-  background: rgba(255, 204, 0, 0.3);
+  background: #c6e5c6;
   color: var(--c-text-heading);
+}
+
+.view-container :is(.house-view, .museum-view, .workshop-view, .campsite-view, .beach-view) > .view-title {
+  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  letter-spacing: -.025em;
+  gap: 12px;
+}
+
+.view-container :is(.house-view, .museum-view, .workshop-view, .campsite-view, .beach-view) > .view-title img {
+  width: 44px;
+  height: 44px;
+  padding: 7px;
+  background: #e5f1e6;
+  border: 1px solid #cde1cc;
+  border-radius: 10px 15px 11px 14px;
+}
+
+.view-container :is(.house-view, .museum-view, .workshop-view, .campsite-view, .beach-view) > .view-sub {
+  padding-bottom: 23px;
+  border-bottom: 1px solid #e2d7c3;
+  color: #776b60;
+  margin-bottom: 28px;
+}
+
+.view-container .house-view > .view-sub { margin-bottom: 0; }
+
+@media (max-width: 600px) {
+  .view-container :is(.house-view, .museum-view, .workshop-view, .campsite-view, .beach-view) { padding: 6px 0; }
+  .view-container :is(.house-view, .museum-view, .workshop-view, .campsite-view, .beach-view) > .view-sub { margin-bottom: 20px; }
 }
 
 /* ============================================================
@@ -498,7 +524,7 @@ select:focus {
    ============================================================ */
 @media (max-width: 768px) {
   body {
-    font-size: 14px;
+    font-size: 16px;
   }
 
   .card {
@@ -514,4 +540,38 @@ select:focus {
   .btn-3d:active {
     box-shadow: 0 1px 0 0 var(--c-shadow-btn);
   }
+}
+
+/* ============================================================
+   KaTeX Formula Elegance (Global)
+   ============================================================ */
+.katex {
+  font-size: 1.05em;
+  text-rendering: auto;
+  font-family: KaTeX_Main, 'Times New Roman', serif;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+  margin: 0 !important;
+}
+
+.katex-display-wrapper {
+  margin: 20px 0;
+  width: 100%;
+}
+
+.katex-display-card {
+  position: relative;
+  background: #fffdf9;
+  border: 2px solid var(--c-border-card);
+  border-radius: 14px 22px 14px 20px;
+  box-shadow: 0 4px 0 0 var(--c-shadow-btn);
+  padding: 18px 24px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-x: auto;
 }

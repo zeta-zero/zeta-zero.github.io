@@ -1,6 +1,7 @@
 <script setup>
 import SpeechBubble from '../shared/SpeechBubble.vue'
 import { aboutData } from '../../data/islandData.js'
+import profilePhoto from '../../assets/imgs/profilephoto.png'
 </script>
 
 <template>
@@ -11,41 +12,40 @@ import { aboutData } from '../../data/islandData.js'
     </h1>
     <p class="view-sub">一位嵌入式岛民的温馨小窝</p>
 
-    <!-- Section 1: About -->
-    <div class="about-section card">
-      <h2 class="section-heading">
-        <img src="/assets/icons/icon-house-person.svg" class="section-icon" width="20" height="20" alt="" />
-        关于这位岛民
-      </h2>
-      <p class="about-desc">{{ aboutData.description }}</p>
-      <div class="skills-tags">
-        <span v-for="tag in aboutData.skillsTags" :key="tag" class="tag-pill">{{ tag }}</span>
+    <div class="about-grid">
+      <div class="about-section about-main card">
+        <h2 class="section-heading">
+          <img src="/assets/icons/icon-house-person.svg" class="section-icon" width="20" height="20" alt="" />
+          关于这位岛民
+        </h2>
+        <p class="about-desc">{{ aboutData.description }}</p>
+        <div class="skills-tags">
+          <span v-for="tag in aboutData.skillsTags" :key="tag" class="tag-pill">{{ tag }}</span>
+        </div>
+        <p class="about-quote">{{ aboutData.quote }}</p>
       </div>
-      <p class="about-quote">{{ aboutData.quote }}</p>
-    </div>
 
-    <!-- Section 2: Photo -->
-    <div class="about-section card">
-      <h2 class="section-heading">
-        <img src="/assets/icons/icon-house-photo.svg" class="section-icon" width="20" height="20" alt="" />
-        岛民照片
-      </h2>
-      <div class="photo-frame">
-        <img src="/src/assets/imgs/profilephoto.png" alt="岛民照片" />
+      <div class="about-section about-photo card">
+        <h2 class="section-heading">
+          <img src="/assets/icons/icon-house-photo.svg" class="section-icon" width="20" height="20" alt="" />
+          岛民照片
+        </h2>
+        <div class="photo-frame">
+          <img :src="profilePhoto" alt="岛民照片" />
+        </div>
       </div>
-    </div>
 
-    <!-- Section 3: Self-intro -->
-    <div class="about-section card">
-      <h2 class="section-heading">
-        <img src="/assets/icons/icon-house-doc.svg" class="section-icon" width="20" height="20" alt="" />
-        岛民自述
-      </h2>
-      <p class="about-desc">{{ aboutData.selfIntro }}</p>
-      <p class="email-line">
-        <img src="/assets/icons/icon-house-email.svg" class="email-icon" width="16" height="16" alt="" />
-        {{ aboutData.email }}
-      </p>
+      <div class="about-section about-story card">
+        <h2 class="section-heading">
+          <img src="/assets/icons/icon-house-doc.svg" class="section-icon" width="20" height="20" alt="" />
+          岛民自述
+        </h2>
+        <p class="about-desc">{{ aboutData.selfIntro }}</p>
+        <p class="email-line">
+          <img src="/assets/icons/icon-house-email.svg" class="email-icon" width="16" height="16" alt="" />
+          {{ aboutData.email }}
+        </p>
+      </div>
     </div>
 
     <SpeechBubble
@@ -59,7 +59,7 @@ import { aboutData } from '../../data/islandData.js'
 <style scoped>
 /* ---------- Layout ---------- */
 .house-view {
-  max-width: 650px;
+  max-width: 940px;
   margin: 0 auto;
   padding: var(--space-lg);
   animation: fade-in-up 0.6s ease both;
@@ -91,6 +91,17 @@ import { aboutData } from '../../data/islandData.js'
 .about-section {
   padding: var(--space-lg);
 }
+
+.about-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-md);
+}
+
+.about-main { grid-column: span 8; background: #fffdf5; }
+.about-photo { grid-column: span 4; background: #f7e8d2; }
+.about-story { grid-column: span 12; background: #e9f2e9; }
 
 .section-heading {
   font-size: 1.15rem;
@@ -131,13 +142,14 @@ import { aboutData } from '../../data/islandData.js'
 
 /* Photo frame */
 .photo-frame {
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
+  width: 154px;
+  height: 154px;
+  border-radius: 20px 29px 22px 27px;
   overflow: hidden;
-  margin: 0 auto;
-  border: 8px solid var(--c-border-card);
-  box-shadow: 0 4px 0 0 rgba(189, 174, 160, 0.3);
+  margin: 20px auto 8px;
+  border: 8px solid #fffaf0;
+  box-shadow: 0 7px 0 #ddc9a9;
+  transform: rotate(-3deg);
 }
 
 .photo-frame img {
@@ -162,5 +174,10 @@ import { aboutData } from '../../data/islandData.js'
 /* Speech bubble at bottom */
 .house-bubble {
   margin-top: var(--space-sm);
+}
+
+@media (max-width: 680px) {
+  .about-grid { grid-template-columns: 1fr; }
+  .about-main, .about-photo, .about-story { grid-column: auto; }
 }
 </style>
