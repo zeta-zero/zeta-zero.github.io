@@ -1,305 +1,139 @@
-// 岛民人生重来模拟器 — 数据与事件系统
+export const labels = { int: '灵感', con: '体力', chr: '人缘', mn: '贝币', hap: '快乐' }
+export const grades = ['', '日常', '稀有', '传说']
+export const defaultStats = { int: 5, con: 5, chr: 5, mn: 5 }
+export const milestones = [5, 12, 18, 27, 32, 38, 50, 62, 73]
+export const bottleYears = [9, 23, 45, 68]
 
-export const TALENT_POOL = [
-  { id: 't_aurora', name: '极光之子', rarity: 'gold', desc: '全属性 +2，人生充满奇迹与好运', effect: { int: 2, con: 2, chr: 2, mn: 2 } },
-  { id: 't_prodigy', name: '半导体神童', rarity: 'gold', desc: '智力 +5，对底层硬件有超强直觉', effect: { int: 5 } },
-  { id: 't_koi', name: '锦鲤附体', rarity: 'purple', desc: '快乐 +5，遭遇危机时总能逢凶化吉', effect: { hap: 5 } },
-  { id: 't_athlete', name: '体格强健', rarity: 'purple', desc: '体质 +5，基础寿命显著增加', effect: { con: 5 } },
-  { id: 't_silver', name: '富埒陶白', rarity: 'purple', desc: '家境 +5，不用为零花钱发愁', effect: { mn: 5 } },
-  { id: 't_idol', name: '天生丽质', rarity: 'purple', desc: '颜值 +5，人见人爱', effect: { chr: 5 } },
-  { id: 't_cat', name: '猫语十级', rarity: 'blue', desc: '快乐 +3，容易触发海岛动物奇遇', effect: { hap: 3 } },
-  { id: 't_book', name: '书香门第', rarity: 'blue', desc: '智力 +2，家境 +2', effect: { int: 2, mn: 2 } },
-  { id: 't_night', name: '熬夜冠军', rarity: 'blue', desc: '体质 +2，通宵写代码不易掉血', effect: { con: 2 } },
-  { id: 't_hacker', name: '极客血统', rarity: 'blue', desc: '智力 +3，代码有玄学护体', effect: { int: 3 } },
-  { id: 't_nature', name: '海岛居民', rarity: 'blue', desc: '体质 +2，快乐 +2，热爱自然', effect: { con: 2, hap: 2 } },
-  { id: 't_optimist', name: '乐天派', rarity: 'white', desc: '快乐 +2，永远心怀希望', effect: { hap: 2 } },
-  { id: 't_curious', name: '好奇宝宝', rarity: 'white', desc: '智力 +1，颜值 +1', effect: { int: 1, chr: 1 } },
-  { id: 't_runner', name: '晨跑爱好者', rarity: 'white', desc: '体质 +2', effect: { con: 2 } },
-  { id: 't_frugal', name: '理财小能手', rarity: 'white', desc: '家境 +2', effect: { mn: 2 } },
-  { id: 't_art', name: '手作大师', rarity: 'white', desc: '颜值 +1，快乐 +1', effect: { chr: 1, hap: 1 } },
-];
+export const careers = [
+  {
+    id: 'signal', title: '海岛工程师', art: 'circuits', skill: 'int',
+    intro: '你从维修一座坏掉的灯塔开始。第一天，整条街的路灯都跟着你的心跳闪烁。',
+    prompt: '你做出一块只有贝壳大小的芯片。只剩最后一笔研发经费，你想用它连接哪里？',
+    paths: [
+      {
+        label: '给卫星装上岛上的电台', art: 'stars', title: '星际电台站长',
+        text: '卫星升空那天，你把潮声录成了开机铃声。三个月后，宇航员点播了退潮版。',
+        echo: '一个在太空长大的孩子发来信号。你刚播放海浪，他就说出了从没学过的词，家乡。',
+        end: '你把最后一班夜间节目交给了月球分站。从此，地球背面也有人陪着小岛一起数星星。',
+      },
+      {
+        label: '把图纸送给每一间教室', art: 'circuits', title: '开源造梦家',
+        text: '你把图纸印在作业本背面。孩子们交回的第一份作品是一台自动替人举手的机器。',
+        echo: '你的老电路板装进了博物馆。隔壁展柜是学生做的义肢，它朝你竖了个大拇指。',
+        end: '你收到了一张有几千个签名的电路图。它走遍了世界，最后一个改动来自街对面的小学。',
+      },
+    ],
+  },
+  {
+    id: 'ocean', title: '海洋观察员', art: 'whale', skill: 'con',
+    intro: '你登上了蓝鲸号。船长递来望远镜，郑重交代，别把鲸鱼的喷水柱记成喷泉。',
+    prompt: '旧声呐里出现一段反复的旋律。你只够带走一支小队，航线要画向哪里？',
+    paths: [
+      {
+        label: '沿着鲸歌驶向极地', art: 'aurora', title: '鲸歌追光者',
+        text: '追了四个月，才发现那是小鲸在练高音。极光亮起来时，它终于唱准了。',
+        echo: '今年的鲸群多了一段熟悉的节奏。你回船上翻了半天，找到了当年的水壶哨音。',
+        end: '你把一生录下的鲸歌送给听力馆。孩子把掌心贴在地板上，第一次摸到了远海。',
+      },
+      {
+        label: '回到近岸种一座珊瑚城', art: 'turtle', title: '珊瑚城守护人',
+        text: '你在空荡荡的礁盘固定了第一株珊瑚。第一位租客是一条坚持住顶楼的小丑鱼。',
+        echo: '当年插下的珊瑚枝已经连成街巷。跟着海龟进城时，你还在自己的旧浮标前迷了路。',
+        end: '潜水地图上终于有了以你命名的街道。每天有上万条鱼经过，没一辆车按喇叭。',
+      },
+    ],
+  },
+  {
+    id: 'post', title: '环岛邮差', art: 'postbox', skill: 'con',
+    intro: '你跨上绿色邮车，背起整袋夏天。第一页投递须知写着，遇到逆风就唱大声一点。',
+    prompt: '码头积着几箱无人认领的信。邮局给了你一年假期和一张不限站的车票。',
+    paths: [
+      {
+        label: '坐上慢车，寻找收信人', art: 'coast', title: '海岸寻信人',
+        text: '你凭着信封上一幅小画找到一扇蓝门。门里的老人等了这张迟到的道歉信整整二十年。',
+        echo: '那扇蓝门旁开了家照相馆。橱窗正中，两个白发老友笑着把你挤在了中间。',
+        end: '最后一封信的地址是「送信的人」。你拆开它，里面有一张通往所有老朋友家的终身车票。',
+      },
+      {
+        label: '经营给未来的慢递局', art: 'postbox', title: '时光邮局局长',
+        text: '你留了一排抽屉给未来。第一个客人要求明天投递，因为今天的他刚弄丢了勇气。',
+        echo: '一个年轻人来领自己六岁寄出的信。里面只有一块糖纸，他捧着闻了好久。',
+        end: '慢递局的门口排起了长队。年轻时向未来借过勇气的人，今天都回来还愿了。',
+      },
+    ],
+  },
+  {
+    id: 'cafe', title: '海风甜点师', art: 'lemons', skill: 'mn',
+    intro: '你接手了一间窗子朝海的小厨房。第一炉面包香得整艘渡轮都提前靠了岸。',
+    prompt: '街角的柠檬派突然成了全岛的早餐。有人送你一条船，有人想把隔壁铺子让出来。',
+    paths: [
+      {
+        label: '开着甜品船去赶集', art: 'sail', title: '甜蜜远航家',
+        text: '甜品船沿岸营业，顾客用鱼竿把小费送上船。第一次开张就钓上来一只章鱼。',
+        echo: '你在远方吃到了自己的配方。店主用叉子在盘底画出当年的航线，一处弯也没少。',
+        end: '航海图上多了一条甜点航线。只要傍晚起风，孩子们就跑到码头等那片柠檬色的帆。',
+      },
+      {
+        label: '给晚归的人留一盏灯', art: 'night', title: '深夜面包店主',
+        text: '你打通隔墙，添了一张长桌。第一晚，末班车司机用两只面包换回满车人的好心情。',
+        echo: '某天你睡过了头。推开店门时，熟客们已烤好了面包，还贴心地给你留了焦边。',
+        end: '小店换了好几任主人，灯一直亮着。你坐在最靠窗的位置，终于轮到别人问你今天过得怎样。',
+      },
+    ],
+  },
+  {
+    id: 'garden', title: '花房园丁', art: 'garden', skill: 'int',
+    intro: '你在玻璃花房找到第一份工作。工牌背面写着，请每天夸奖薄荷，但别让它得意忘形。',
+    prompt: '你育出一株会在夜里微微发光的蒲公英。它马上就要结种，你想让它在哪里生根？',
+    paths: [
+      {
+        label: '种出一条回家的夜路', art: 'fireflies', title: '萤火引路人',
+        text: '你沿山路一把一把地撒下种子。夜里，整座山像轻轻拉开了一道金色拉链。',
+        echo: '迷路的小朋友顺着花光找到家。第二天，小路边多了他画的一百颗歪歪扭扭的星星。',
+        end: '小岛的夜路再也用不着路牌。闭上眼睛，你仍然记得每一颗小太阳最初生长的地方。',
+      },
+      {
+        label: '给远方的岛屿寄种子', art: 'windmill', title: '四季收藏家',
+        text: '你用一封信换一包当地种子。没过多久，邮差开始怀疑你的信箱其实是一块农田。',
+        echo: '北方来的种子终于开花，花瓣像雪。你把它和南岛的红果子摆在同一扇窗边。',
+        end: '你的花园把四季留在了同一天。人们来这里过生日，挑选自己最喜欢的月份坐下。',
+      },
+    ],
+  },
+  {
+    id: 'story', title: '书店掌柜', art: 'bookshop', skill: 'chr',
+    intro: '你推开二手书店的木门。橘猫负责收银，至今还没学会找零，倒是很会找人摸头。',
+    prompt: '暴雨把店里的书页全泡白了。常客们带着笔赶来，要陪你一起把空白写满。',
+    paths: [
+      {
+        label: '收集每户人家的故事', art: 'album', title: '小岛传记作家',
+        text: '你敲开第一扇门，一段初恋讲了三个下午。写完序言，镇上的茶叶已经售罄。',
+        echo: '新来的小孩看完你的书，竟比老人还熟悉旧码头。他带大家找回一口被忘掉的井。',
+        end: '你把传记的最后一页留给读者。天黑打烊时，有人刚刚写下了你推开书店木门的那一天。',
+      },
+      {
+        label: '画一艘能飞的纸船', art: 'balloons', title: '云端绘本家',
+        text: '故事里的纸船飞出了书页。至少窗外那群举着纸船跑过的孩子是这么相信的。',
+        echo: '绘本改编成了露天戏剧。你的座位在第一排，一抬头就是满天晃悠悠的纸船。',
+        end: '生日前夕，天空突然飘来几百艘纸船。你翻开新绘本，把这片天空画成了第一页。',
+      },
+    ],
+  },
+]
 
-export const DILEMMAS = [
-  {
-    id: 'd_age_7',
-    age: 7,
-    title: '小学科技节的秘密',
-    story: '小学科技手工展上，老师发了电池、小灯泡和开关，同桌在画小花，你想怎么做？',
-    choices: [
-      {
-        text: '自己摸索串并联电路，把灯泡点得最亮',
-        tag: '点亮灯泡',
-        flag: 'child_curiosity_circuit',
-        statEffect: { int: 2, hap: 1 },
-        feedback: '灯泡闪亮的那一刻，微弱的电流点燃了你心中对电子世界的好奇！'
-      },
-      {
-        text: '帮全班同学折纸灯笼，装饰教室',
-        tag: '热心折纸',
-        flag: 'child_art_helper',
-        statEffect: { chr: 2, hap: 2 },
-        feedback: '你的手工精巧可爱，成了班级里最受欢迎的小小艺术家。'
-      },
-      {
-        text: '溜出教室跑去后山抓甲虫和捡贝壳',
-        tag: '自然探险',
-        flag: 'child_nature_explorer',
-        statEffect: { con: 2, hap: 1 },
-        feedback: '在阳光和海风中奔跑，你的体质变得格外结实！'
-      }
-    ]
-  },
-  {
-    id: 'd_age_14',
-    age: 14,
-    title: '少年时期的课外时光',
-    story: '家里一台老式收音机坏了，沙沙作响。抽屉里还有一套崭新的积木和一张海滨足球赛门票：',
-    choices: [
-      {
-        text: '拿起螺丝刀拆解收音机，用电烙铁排查虚焊',
-        tag: '焊枪少年',
-        flag: 'teen_hardware_tinker',
-        statEffect: { int: 3, con: -1 },
-        feedback: '虽然手指被烫了一个小泡，但收音机重新放出了悠扬的广播，你掌握了焊接技巧！'
-      },
-      {
-        text: '翻开科幻小说，在笔记本上构思一座未来的自运转智能海岛',
-        tag: '构想海岛',
-        flag: 'teen_island_dream',
-        statEffect: { int: 2, chr: 1, hap: 2 },
-        feedback: '你画满了厚厚一本草图，梦想有朝一日亲手在海边搭建属于自己的天地。'
-      },
-      {
-        text: '去球场参加青少年联赛，带领队伍拿下冠军',
-        tag: '球场主力',
-        flag: 'teen_sports_star',
-        statEffect: { con: 3, chr: 2 },
-        feedback: '欢呼声中你高举奖杯，体魄与自信心得到了空前的成长！'
-      }
-    ]
-  },
-  {
-    id: 'd_age_18',
-    age: 18,
-    title: '高考志愿与人生的十字路口',
-    story: '填报志愿的夜里，海风吹拂着窗台。决定人生发展方向的关键时刻到了：',
-    choices: [
-      {
-        text: '报考电子工程与嵌入式系统（死磕芯片、MCU与指令集）',
-        tag: '选择嵌入式',
-        flag: 'major_embedded',
-        statEffect: { int: 3, con: -1 },
-        feedback: '你踏入了寄存器与中断向量表的世界，开启硬核工程师之路。'
-      },
-      {
-        text: '报考应用数学与人工智能（推导矩阵、梯度与神经网络）',
-        tag: '选择算法',
-        flag: 'major_algorithm',
-        statEffect: { int: 4, mn: 1 },
-        feedback: '你沉浸在偏导、高维向量与微积分之美中，向AI算法发起冲锋。'
-      },
-      {
-        text: '报考海洋生态与数码交互艺术（做自给自足的海岛创客）',
-        tag: '选择海岛艺术',
-        flag: 'major_island_art',
-        statEffect: { chr: 3, hap: 3 },
-        feedback: '你选择了自由与自然，带着画板与电脑走向更宽广的海岸线。'
-      }
-    ]
-  },
-  {
-    id: 'd_age_23',
-    age: 23,
-    title: '初入职场与生活抉择',
-    story: '毕业之后，你站在人生的第一道现实分水岭前：',
-    choices: [
-      {
-        text: '加入高薪但封闭的科技巨头，专攻核心底层系统',
-        tag: '大厂架构师',
-        flag: 'career_big_tech',
-        statEffect: { mn: 4, int: 2, hap: -2 },
-        feedback: '薪资与平台飞跃，虽然加班增多，但你的工程视野大幅开阔。'
-      },
-      {
-        text: '加入开源硬件与自研内核实验室，写自己热爱的自由代码',
-        tag: '开源极客',
-        flag: 'career_open_source',
-        statEffect: { hap: 4, int: 3, mn: -1 },
-        feedback: '你发布的开源项目在 GitHub 上斩获上千 Star，结识了全球顶级黑客！'
-      },
-      {
-        text: '带着行囊回到海岛，开办临海创客工作室与技术客栈',
-        tag: '海岛创客',
-        flag: 'career_island_maker',
-        statEffect: { hap: 5, con: 2, mn: 1 },
-        feedback: '每天伴着海浪声敲代码，你的生活充满了悠然与惬意。'
-      }
-    ]
-  },
-  {
-    id: 'd_age_30',
-    age: 30,
-    title: '三十而立的重大转折',
-    story: '三十岁生日这一天，你收到了一份可能彻底改变未来的合作邀请：',
-    choices: [
-      {
-        text: '与合伙人创立低功耗芯片公司，冲击行业硬科技制高点',
-        tag: '硬核创业',
-        flag: 'startup_chip',
-        statEffect: { mn: 5, int: 3, con: -2 },
-        feedback: '创业维艰但激情澎湃，你们团队研发的芯片开始送样流片！'
-      },
-      {
-        text: '将积累的核心操作系统开源给全球航天与科研机构',
-        tag: '赋能深空',
-        flag: 'space_kernel_contributor',
-        statEffect: { int: 5, hap: 4, chr: 2 },
-        feedback: '你的操作系统被选为下一代微卫星的主控系统，代码飞向了宇宙！'
-      },
-      {
-        text: '在海岛上买下一片土地，开始动工建设属于自己的知识小岛与科技博物馆',
-        tag: '筑岛先锋',
-        flag: 'island_builder',
-        statEffect: { hap: 6, con: 3, mn: -2 },
-        feedback: '一砖一瓦，你开始把十年的技术与好奇心种成真正的绿意小岛。'
-      }
-    ]
-  },
-  {
-    id: 'd_age_45',
-    age: 45,
-    title: '中年时期的沉淀与传承',
-    story: '人到中年，声名与财富都有了沉淀，你将精力投向哪里？',
-    choices: [
-      {
-        text: '撰写出版《从零设计操作系统与芯片实践》，桃李满天下',
-        tag: '著书立说',
-        flag: 'master_author',
-        statEffect: { int: 4, chr: 3, hap: 3 },
-        feedback: '无数年轻学子在你的著作启蒙下走入嵌入式与系统架构领域。'
-      },
-      {
-        text: '彻底退隐海岛，潜心研究自然算法、深海声呐与贝壳几何数学',
-        tag: '海岛学者',
-        flag: 'island_philosopher',
-        statEffect: { hap: 5, con: 3, int: 2 },
-        feedback: '在潮起潮落间，你领悟了算法与宇宙自然法则的深邃交融。'
-      }
-    ]
-  }
-];
+export const endings = careers.flatMap(job => job.paths.map(path => ({ ...path, job: job.title })))
 
-export const RANDOM_EVENTS = [
-  // 幼儿期
-  { minAge: 1, maxAge: 3, text: '你在沙滩上爬来爬去，抓起一把沙子尝了尝，被妈妈抱回家洗澡。', effect: { con: 1 } },
-  { minAge: 2, maxAge: 4, text: '你第一次完整拼好了一副小岛地图积木，大人直夸你聪明！', effect: { int: 1, hap: 1 } },
-  { minAge: 3, maxAge: 5, text: '你在海边追逐一只小寄居蟹，笑得前仰后合。', effect: { hap: 2, con: 1 } },
-  { minAge: 4, maxAge: 6, text: '幼儿园老师教数数，你一口气数到了一百零八，震惊全班。', effect: { int: 1 } },
-
-  // 童年期 (受 7 岁事件影响)
-  {
-    minAge: 8, maxAge: 11,
-    text: '班里玩具遥控车坏了，大家急得团团转，你找来发夹排查接触不良，居然修好了！',
-    reqFlag: 'child_curiosity_circuit',
-    effect: { int: 2, chr: 1 }
-  },
-  {
-    minAge: 8, maxAge: 11,
-    text: '你设计的多边形折纸小鸟在全校艺术节获了一等奖，同学们争相找你学折纸。',
-    reqFlag: 'child_art_helper',
-    effect: { chr: 2, hap: 1 }
-  },
-  {
-    minAge: 8, maxAge: 11,
-    text: '你在海边岩石缝里救下一只被渔网困住的海鸥，细心给它包扎并放飞大海。',
-    reqFlag: 'child_nature_explorer',
-    setFlag: 'seagull_friend',
-    effect: { hap: 3, con: 1 }
-  },
-
-  // 少年期 (受 14 岁焊接/海岛/体育事件影响)
-  {
-    minAge: 15, maxAge: 17,
-    text: '高中物理竞赛中，实验题需要现场搭接电桥电路，你手速飞快，斩获省一等奖！',
-    reqFlag: 'teen_hardware_tinker',
-    effect: { int: 3, mn: 1 }
-  },
-  {
-    minAge: 15, maxAge: 17,
-    text: '你在个人博客上连载科幻小说《漂流的低多边形小岛》，吸引了上万读者追更。',
-    reqFlag: 'teen_island_dream',
-    effect: { chr: 2, hap: 2 }
-  },
-  {
-    minAge: 15, maxAge: 17,
-    text: '由于青少年时救助海鸥的缘分，一群白鹭常常在你的窗外盘旋停留，心境澄澈。',
-    reqFlag: 'seagull_friend',
-    effect: { hap: 3 }
-  },
-
-  // 大学与青年期 (受 18 岁志愿影响)
-  {
-    minAge: 19, maxAge: 22,
-    text: '在单片机实验室通宵调试 FreeRTOS，终于抓到了藏了三天的堆栈溢出 Bug，痛快！',
-    reqFlag: 'major_embedded',
-    effect: { int: 3, hap: 2, con: -1 }
-  },
-  {
-    minAge: 19, maxAge: 22,
-    text: '你推导的卡尔曼滤波数学优化算子发表在权威期刊，导师赞叹你的数学直觉。',
-    reqFlag: 'major_algorithm',
-    effect: { int: 4, mn: 1 }
-  },
-  {
-    minAge: 19, maxAge: 22,
-    text: '你用纯 CSS 和 WebGL 渲染的 Low Poly 交互式海滩在海外设计大赛拔得头筹！',
-    reqFlag: 'major_island_art',
-    effect: { chr: 3, hap: 3 }
-  },
-
-  // 职业与壮年期 (受 23/30 岁职业与创业影响)
-  {
-    minAge: 24, maxAge: 29,
-    text: '你主导的超低功耗蓝牙协议栈上线，日活突破三千万，年终拿到了丰厚奖金！',
-    reqFlag: 'career_big_tech',
-    effect: { mn: 4, int: 2 }
-  },
-  {
-    minAge: 25, maxAge: 29,
-    text: '全球开源大会上你做了特邀主题演讲，分享自研实时操作系统，台下掌声雷动！',
-    reqFlag: 'career_open_source',
-    effect: { chr: 3, int: 3, hap: 3 }
-  },
-  {
-    minAge: 25, maxAge: 29,
-    text: '海岛创客工坊成为了无数数字游民的心灵驿站，大家围着营火畅聊代码与星空。',
-    reqFlag: 'career_island_maker',
-    effect: { hap: 4, con: 2 }
-  },
-  {
-    minAge: 32, maxAge: 40,
-    text: '公司研发的嵌入式 AI 边缘计算芯片正式量产，打破了国外巨头的长期垄断！',
-    reqFlag: 'startup_chip',
-    effect: { mn: 6, int: 3 }
-  },
-  {
-    minAge: 32, maxAge: 40,
-    text: '外太空深空探测器传回了首批火星土壤分析数据，主控屏幕上闪耀着你的内核版本号！',
-    reqFlag: 'space_kernel_contributor',
-    effect: { int: 5, hap: 5 }
-  },
-  {
-    minAge: 32, maxAge: 44,
-    text: '你的海岛正式对外开放，博物馆、工坊、小屋错落有致，成为了世界上最独特的知识之岛。',
-    reqFlag: 'island_builder',
-    effect: { hap: 6, chr: 3, con: 2 }
-  },
-
-  // 通用日常生活事件
-  { minAge: 20, maxAge: 70, text: '清晨在海边慢跑，呼吸着湿润的海风，整个人的精神格外舒爽。', effect: { con: 1, hap: 1 } },
-  { minAge: 22, maxAge: 60, text: '阅读了一本经典的哲学书籍，对人与代码的关系有了更深体悟。', effect: { int: 1, hap: 1 } },
-  { minAge: 26, maxAge: 50, text: '遇到了一位志同道合的人生伴侣，你们一起在沙滩散步看落日。', effect: { hap: 3, chr: 1 } },
-  { minAge: 30, maxAge: 75, text: '在集市淘到了一台复古示波器，擦干净放在工作台上格外吸睛。', effect: { hap: 2 } },
-  { minAge: 50, maxAge: 85, text: '孙辈们围坐在你身边，听你讲当年在没有 AI 的时代怎么手写汇编代码。', effect: { hap: 3, chr: 1 } },
-  { minAge: 65, maxAge: 95, text: '晨练打了一套太极拳，老朋友称赞你精神矍铄，鹤发童颜。', effect: { con: 2, hap: 1 } }
-];
+export const treasures = [
+  ['会笑的珍珠', '你把它举到耳边，听到一百只海鸥同时笑出了声。', 'whale', { hap: 4 }],
+  ['失物招领券', '拿到码头一问，竟然领回了昨天浪费掉的整个下午。', 'sail', { con: 3, hap: 1 }],
+  ['袖珍天气瓶', '摇两下是一片云，再摇两下，你的口袋开始下雨了。', 'rain', { int: 3 }],
+  ['藏宝图的背面', '正面画着一枚叉，背面是小摊老板拖欠你六个贝币的欠条。', 'coast', { mn: 6 }],
+  ['罐装掌声', '一拧盖子就响起掌声。你把它带去了朋友第一次演出的现场。', 'fireworks', { chr: 3 }],
+  ['迷路的指南针', '指针永远指向最近的好吃的。你用它找到了藏在花房里的冰柜。', 'garden', { con: 2, hap: 2 }],
+  ['海星通行证', '你获准参加海底舞会，唯一的难题是跟上五只脚的舞伴。', 'turtle', { chr: 2, con: 2 }],
+  ['一缕北极光', '灯一关，整个房间就住进了北极的夜空。', 'aurora', { int: 2, hap: 3 }],
+  ['海盐储蓄罐', '你把它晾在码头上。水分蒸发后，整整齐齐的贝币露了出来。', 'lemons', { mn: 4 }],
+  ['迷你八音盒', '里面的小企鹅跳起踢踏舞，顺便教会了你一套防滑步法。', 'penguins', { con: 4 }],
+  ['隐形墨水', '对着太阳一照，漂流瓶原来装着一套折叠岛屿的图纸。', 'kite', { int: 4 }],
+  ['云朵电话', '你拨了三个零，听筒里传来一个正好也在看云的朋友的声音。', 'balloons', { chr: 4 }],
+].map(([title, text, art, delta]) => ({ title, text, art, delta }))

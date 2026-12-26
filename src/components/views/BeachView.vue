@@ -179,8 +179,8 @@ onBeforeUnmount(() => tide?.cancel())
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12H19M12 5L19 12L12 19"/></svg>
         </RouterLink>
         <RouterLink to="/relax/life" class="game-link life-link">
-          <img src="/assets/icons/icon-beach-lifesim.svg" alt="" width="68" height="68"/>
-          <div><h2>人生模拟器</h2><p>抽取天赋，重选人生</p></div>
+          <img src="/island/life.webp" alt="" width="68" height="68"/>
+          <div><h2>人生模拟器</h2><p>抽三张卡，重选人生</p></div>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12H19M12 5L19 12L12 19"/></svg>
         </RouterLink>
       </aside>
@@ -298,7 +298,7 @@ onBeforeUnmount(() => tide?.cancel())
 .game-link svg:first-child { width: 27%; max-width: 95px; }
 .game-link svg:last-child { margin-left: auto; }
 .life-link { background: #fff1c9; gap: 12px; }
-.life-link img { width: min(23%, 68px); height: auto; transform: rotate(-12deg); }
+.life-link img { width: min(23%, 68px); aspect-ratio: 1; height: auto; object-fit: cover; object-position: 94% center; border: 3px solid white; border-radius: 50%; box-shadow: 0 3px 0 #e3b85547; transform: rotate(-8deg); }
 .life-link h2 { font-size: clamp(19px, 3vw, 24px); }
 @media (hover: hover) and (pointer: fine) {
   .spot:hover .mound, .dug:hover .treasure, .slots button:enabled:hover svg { transform: translateY(-4px) rotate(-5deg); }

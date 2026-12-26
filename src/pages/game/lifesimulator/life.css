@@ -1,0 +1,344 @@
+.isle-life {
+  --tide: #087b80;
+  --seam: #dceceb;
+  --lift: 0 4px 0 #cfe4e559, 0 10px 28px #1d53670b;
+  padding: 25px 0 56px;
+  font-size: 16px;
+}
+.isle-life:focus, .life-setup:focus { outline: none }
+.isle-life button:not(.button), .life-bar a {
+  transition: transform .17s var(--ease), background-color .18s ease, color .18s ease;
+}
+.isle-life button:not(.button):enabled:active { transform: scale(.97) }
+.isle-life button:disabled { opacity: .48; cursor: default; box-shadow: none; transform: none }
+.life-actions, .life-bar, .life-tools, .life-bar button, .life-bar a, .life-heading, .deck-confirm, .points-top, .pass-tools, .life-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.life-bar, .life-heading, .deck-confirm, .points-top, .pass-tools { justify-content: space-between }
+.life-bar { margin: 0 3px 19px; font-size: .94rem; font-weight: 800; color: #395f72 }
+.life-bar a, .life-bar button { gap: 7px; min-height: 38px }
+.life-bar > :first-child svg { transform: rotate(180deg) }
+.life-tools { gap: 22px }
+.help-icon { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 2px solid; font: 900 13px/1 var(--display) }
+.life-script { font: 700 clamp(29px, 3vw, 42px)/1.1 var(--script); color: #037a83 }
+.life-paper { background: white; border-radius: 28px; box-shadow: var(--lift); border: 1px solid var(--seam) }
+.life-note { color: var(--muted); font-size: .9rem }
+.life-actions { flex-wrap: wrap }
+.isle-life .button { font-size: 1rem; font-weight: 850 }
+.life-cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(385px, 36vw, 480px);
+  overflow: hidden;
+  border-radius: 34px;
+  background: #c5f0ff;
+  box-shadow: 0 5px 0 #bfdfdd75, 0 16px 34px #26596c10;
+}
+.life-cover > img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; z-index: -1 }
+.cover-copy { padding: 46px 5.8% 52px }
+.cover-copy .life-script { transform: rotate(-5deg); transform-origin: left bottom; margin: 0 0 7px 5px }
+.cover-copy h1 { font-size: clamp(54px, 5.4vw, 76px); font-weight: 1000; line-height: 1.2; letter-spacing: -.045em; position: relative; display: inline-block; color: #113654 }
+.cover-copy h1 svg { position: absolute; width: .63em; top: -.24em; left: 102%; fill: none; stroke: #ffb71f; stroke-width: 7; stroke-linecap: round }
+.cover-copy > p { margin: 21px 0 30px; font-size: clamp(16px, 1.32vw, 19px); line-height: 1.9; font-weight: 600 }
+.cover-copy .button { font-size: clamp(16px, 1.25vw, 18px); min-height: 52px }
+.life-shelves { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(12px, 2vw, 25px); margin-top: 28px }
+.life-shelves button {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.2vw, 20px);
+  background: #fff3cc;
+  border-radius: 24px;
+  padding: clamp(16px, 1.6vw, 22px) clamp(16px, 2vw, 29px);
+  text-align: left;
+  box-shadow: 0 4px 0 #ebbe552f;
+}
+.life-shelves button:nth-child(2) { background: #ffe8db; box-shadow: 0 4px 0 #e59e812e }
+.life-shelves button:last-child { background: #d8f6ef; box-shadow: 0 4px 0 #85cdbe36 }
+.life-shelves button > svg:first-child { width: min(29%, 86px); transition: transform .25s var(--ease) }
+.life-shelves button > svg:last-child { margin-left: auto }
+.life-shelves strong { display: block; font-size: clamp(18px,1.6vw,24px); font-weight: 900 }
+.life-shelves small { display: block; color: #426577; margin-top: 4px; font-size: .92rem; font-weight: 700 }
+.life-heading { margin-bottom: 22px }
+.life-heading h1, .life-result h1 { font-size: clamp(26px, 2.65vw, 40px); font-weight: 950; line-height: 1.3 }
+.life-heading h1 small { display: inline-block; vertical-align: middle; background: #d0f5ea; color: var(--tide); font-size: 16px; padding: 6px 14px; border-radius: 20px }
+.life-heading p { margin-top: 8px; color: var(--muted) }
+.life-heading .button { flex-shrink: 0; min-height: 43px; padding: 10px 19px }
+.talent-deck { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 18px }
+.talent-deck .talent-card {
+  text-align: left;
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  animation: life-deal .24s var(--ease) calc(var(--i) * .035s) backwards;
+}
+@keyframes life-deal { from { opacity: .1; transform: translateY(8px) rotate(-1deg) } }
+.talent-deck .talent-card[aria-pressed=true] { box-shadow: 0 0 0 3px #079995, 0 7px 0 #c5e6df; background: #f0fff9 }
+.talent-picture { width: 100%; position: relative }
+.talent-picture img { width: 100%; height: clamp(88px, 8vw, 124px); object-fit: cover }
+.talent-picture small, .talent-picture b, .story-picture strong { position: absolute; top: 11px; border-radius: 30px; font-size: 12px; line-height: 1.2; font-weight: 900; box-shadow: 0 2px 8px #29465918; background: #fff; padding: 5px 11px; left: 11px }
+.talent-picture .grade-2 { background: #d9f3ff }
+.talent-picture .grade-3 { background: #ffdb65 }
+.talent-picture b { background: #067e7c; color: white; left: auto; right: 12px; font-size: 16px; padding: 5px 7px }
+.talent-picture .link-pair { font-size: 12px; background: #ffe07d; color: var(--ink) }
+.talent-copy { flex: 1; display: flex; flex-direction: column; padding: 12px 17px 14px }
+.talent-copy strong { font-size: 1.16rem; font-weight: 900; line-height: 1.3 }
+.talent-copy span { color: var(--muted); font-size: .87rem; margin: 4px 0 8px }
+.talent-copy small, .linked, .points-top button { margin-top: auto; color: var(--tide); font-weight: 800; white-space: pre-wrap }
+.deck-confirm { position: sticky; z-index: 1; bottom: 10px; border-radius: 22px; background: #fffef9f7; border: 1px solid var(--seam); box-shadow: 0 4px 14px #1239510d; padding: 12px 15px 14px 22px; margin-top: 20px }
+.deck-confirm .button { flex-shrink: 0 }
+.deck-confirm .linked { margin-top: 0 }
+.prep-grid, .life-result { display: grid; grid-template-columns: .92fr 1.08fr; gap: 25px }
+.prep-ticket { overflow: hidden; background: #fffdf2 }
+.prep-ticket > img { width: 100%; height: clamp(145px,16vw,240px); object-fit: cover }
+.prep-ticket > div, .prep-points, .life-result > div { padding: clamp(20px, 2.5vw, 38px) }
+.prep-ticket label { display: block; font-weight: 850; font-size: 1.1rem; margin-top: 14px }
+.prep-ticket label small { color: var(--muted); font-weight: 500; font-size: .78rem }
+.prep-ticket textarea { width: 100%; color: inherit; background: transparent; border: 0; border-bottom: 2px dashed #dfd5ac; font: inherit; margin: 7px 0 11px; resize: vertical }
+.prep-points { display: flex; flex-direction: column; gap: 14px }
+.points-top { margin-bottom: 6px }
+.points-top h2 { font-size: 1.25rem }
+.points-top em { font-style: normal; display: inline-block; text-align: center; min-width: 2em; background: #ffe780; border-radius: 18px }
+.points-top button { margin: 0; display: inline-flex; gap: 6px; align-items: center }
+.attr-row { display: flex; align-items: center; gap: clamp(10px,1.3vw,21px); background: #f6faf9; padding: 8px 15px; border-radius: 15px }
+.attr-row > strong { margin-right: auto }
+.attr-row b { font-size: 1.15em; min-width: 1.4em; display: inline-block; text-align: center }
+.attr-row > span { margin-left: auto; font-size: .9rem; color: var(--tide) }
+.attr-row button { background: white; box-shadow: 0 2px 0 #cbe1e4; width: 36px; height: 36px; border-radius: 12px; font-size: 22px; font-weight: 800 }
+.enter-life { margin-top: auto }
+.life-play { display: grid; grid-template-columns: minmax(260px, .44fr) minmax(0, 1fr); gap: 24px; align-items: start }
+.life-pass { padding: clamp(18px, 1.9vw, 28px); background: #fffef8 }
+.life-age, .pocket > div { display: flex; align-items: center; gap: 12px }
+.life-age h1 { font-size: 2.45rem; font-weight: 950; line-height: 1; white-space: nowrap }
+.life-age small { font-size: .94rem }
+.life-age > div { margin-left: auto; text-align: right; font-weight: 850 }
+.life-age div small { display: block; color: var(--muted); font-size: .76rem }
+.life-pass progress { width: 100%; height: 9px; border: 0; background: #dfedec; border-radius: 6px; overflow: hidden; margin: 18px 0 10px; appearance: none; accent-color: #12aca6 }
+.life-pass progress::-webkit-progress-bar { background: #dfedec }
+.life-pass progress::-webkit-progress-value { background: #12aca6; border-radius: 6px }
+.life-stats { display: flex; justify-content: space-between; text-align: center }
+.life-stats dt { color: #456877; font-size: .83rem }
+.life-stats dd { font-size: 1.35rem; font-weight: 950 }
+.pocket, .pass-tools { margin-top: 18px; padding-top: 16px; border-top: 2px dashed var(--seam) }
+.pocket h2, .life-recent h2 { font-size: 1.12rem; font-weight: 900 }
+.pocket > div { margin-top: 12px; font-weight: 700 }
+.pocket img { width: 55px; height: 37px; object-fit: cover; border: 2px solid white; border-radius: 9px; box-shadow: 0 2px 4px #324e5d26; transform: rotate(-5deg) }
+.pocket .linked { display: block; margin-top: 14px; font-size: .91rem }
+.pass-tools button, .fast-btn, .speed-btn { font-weight: 850; font-size: .9rem; min-height: 38px; color: var(--tide) }
+.pass-tools button:last-child { color: var(--muted) }
+.life-story { overflow: hidden; min-width: 0; scroll-margin-top: 14px }
+.past-letter { overflow-wrap: anywhere; padding: 12px 15px; margin-top: 12px; border-radius: 13px; background: #fff5d8 }
+.story-picture { position: relative; background: #dff6f4 }
+.story-picture img { width: 100%; height: clamp(185px,17vw,250px); object-fit: cover; animation: life-reveal .22s ease-out }
+.story-picture.compact img { height: clamp(135px,12vw,180px) }
+.story-picture strong { font-size: .95rem; top: 20px; left: 20px; padding: 9px 16px; background: #fffef7f5 }
+.story-content { padding: clamp(20px, 2.4vw, 34px) }
+.story-text { min-height: 159px; animation: life-reveal .18s ease-out }
+.story-text:has(+ .life-choices, + .tide-game) { min-height: 0 }
+.life-candy { display: flex; align-items: center; gap: 7px; font-size: .86rem; color: #855020; cursor: pointer; padding: 5px 0 }
+.life-candy input { accent-color: var(--tide); width: 18px; height: 18px; flex-shrink: 0 }
+@keyframes life-reveal { from { opacity: .4 } }
+.story-text h2 { font-size: clamp(21px, 1.9vw, 28px); line-height: 1.4; margin-bottom: 8px; font-weight: 900 }
+.story-text p, .life-result > div > p:not(.life-script,.life-note,.life-result-score) { font-size: clamp(16px, 1.35vw, 20px); line-height: 1.85 }
+.story-delta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.story-delta span { color: #097363; background: #ddf7ed; border-radius: 18px; padding: 3px 12px; font-size: .9rem; font-weight: 850 }
+.story-delta .negative { color: #b14c37; background: #fff0e7 }
+.life-controls { margin-top: 16px; flex-wrap: wrap }
+.life-controls .auto-btn[aria-pressed=true] { background: #ccf7f2 }
+.speed-btn { border-radius: 50%; min-width: 40px; background: #edf8f8 }
+.fast-btn { margin-left: auto }
+.fast-btn span { font-size: 1.2rem }
+.life-choices { margin-top: 19px; display: grid; gap: 11px }
+.life-choices button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-radius: 16px;
+  text-align: left;
+  font-weight: 800;
+  background: #f0f9f8;
+  padding: 12px 16px;
+  box-shadow: 0 2px 0 #d2e8e4;
+}
+.life-choices button b { color: var(--tide); width: 29px; line-height: 29px; border-radius: 9px; background: white; text-align: center }
+.life-choices button small { margin-left: auto; color: var(--tide); white-space: pre-wrap }
+.life-choices button small.risk { color: #a54b21 }
+.life-choices button img { width: 55px; height: 41px; object-fit: cover; border-radius: 9px }
+.life-choices.careers { grid-template-columns: 1fr 1fr }
+.life-choices.bottles { grid-template-columns: repeat(3, 1fr) }
+.life-choices.bottles button { flex-direction: column; gap: 6px; padding: 10px }
+.bottles svg { width: min(90%,100px); transition: transform .23s var(--ease) }
+.life-recent { grid-column: 2; padding: 0 12px; min-width: 0 }
+.life-recent p { color: var(--muted); display: flex; gap: 15px; margin-top: 14px; font-size: .92rem; line-height: 1.7 }
+.life-recent b { min-width: 45px; font-weight: 850; color: var(--tide) }
+.life-result { overflow: hidden; gap: 0 }
+.life-result > img { width: 100%; height: 100%; object-fit: cover; min-height: 400px }
+.life-result h1 { margin: 10px 0 8px }
+.life-result-score { color: var(--tide); font-weight: 850; margin-bottom: 18px }
+.life-result blockquote { overflow-wrap: anywhere; border-radius: 17px; background: #fff5d8; padding: 16px 20px; margin-top: 16px }
+.life-result blockquote small { display: block; color: #876022; font-weight: 700; margin-bottom: 6px }
+.life-result .life-note { margin-top: 16px }
+.life-result .life-actions { margin: 26px 0 6px }
+
+.life-modal { width: min(720px, calc(100% - 30px)); max-width: none; max-height: 82dvh; padding: 0; color: var(--ink); background: #fffef9; border-radius: 25px; border: none; box-shadow: 0 24px 80px #083a5754; overscroll-behavior: contain }
+.life-modal[open] { animation: life-enter .24s var(--ease) }
+@keyframes life-enter { from { transform: translateY(8px) scale(.97); opacity: .25 } }
+.life-modal::backdrop { background: #103c5c70 }
+body:has(.life-modal[open]) { overflow: hidden }
+.life-book { padding: 0 28px 30px }
+.life-book header { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: #fffef9; padding: 22px 0 14px; z-index: 1 }
+.life-book header button { width: 38px; height: 38px; border-radius: 50%; background: #e3f3f0 }
+.life-book .life-actions { margin-top: 24px; justify-content: end }
+.life-guide p, .year-row p { color: #416173; margin-top: 6px; line-height: 1.8 }
+.life-guide h3 { margin-top: 18px; font-size: 1.08rem; color: var(--tide) }
+.book-tabs { display: flex; gap: 7px; margin: 0 0 13px; flex-wrap: wrap }
+.book-tabs button { border-radius: 30px; padding: 8px 18px; font-weight: 800; background: #edf6f5 }
+.book-tabs button[aria-pressed=true] { background: #ffdc76 }
+.book-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 14px }
+.book-grid article, .past-row { display: flex; align-items: center; gap: 12px; background: #e9f8f3; border-radius: 15px; padding: 10px; text-align: left }
+.book-grid img, .past-row img { width: 65px; height: 58px; object-fit: cover; border-radius: 10px }
+.book-grid small, .past-row small, .year-row small { display: block; font-size: .82rem; color: var(--muted); margin-top: 3px }
+.book-grid .undiscovered { background: #eff3f3 }
+.undiscovered img { filter: grayscale(1); opacity: .56 }
+.life-empty { text-align: center; padding: 20px; color: var(--muted) }
+.life-empty img { margin-bottom: 15px }
+.past-row { width: 100%; margin-top: 12px; font-weight: 800 }
+.past-row svg { margin-left: auto }
+.year-row { border-top: 1px solid var(--seam); padding-top: 14px; margin-top: 14px }
+.year-row strong { color: var(--tide) }
+@media (hover:hover) and (pointer:fine) {
+  .life-bar button:hover, .life-bar a:hover { color: var(--tide) }
+  .life-shelves button:hover, .talent-deck .talent-card:enabled:hover { transform: translateY(-4px) }
+  .life-shelves button:hover > svg:first-child, .bottles button:hover svg { transform: rotate(-8deg) translateY(-3px) }
+  .life-choices button:hover, .past-row:hover, .attr-row button:enabled:hover { transform: translateY(-2px); background: #ffefb4 }
+}
+@media (max-width: 1050px) {
+  .life-cover > img { object-position: 60% center }
+  .cover-copy { padding-inline: 4% }
+  .talent-deck { gap: 13px }
+  .talent-copy { padding: 12px }
+  .life-play { gap: 17px }
+  .life-choices.careers button { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 9px }
+  .life-choices.careers img { grid-row: span 2; width: 44px }
+  .life-choices.careers small { margin-left: 0 }
+  .life-controls { gap: 10px }
+  .life-controls .button { padding-inline: 15px }
+  .life-shelves button { padding: 14px }
+  .life-shelves button > svg:last-child { display: none }
+}
+@media (max-width: 860px) {
+  .life-cover { min-height: 340px }
+  .cover-copy h1 { font-size: 48px }
+  .cover-copy > p { margin: 12px 0 22px; font-size: 15px }
+  .cover-copy .button { padding-inline: 17px; font-size: 15px; min-height: 45px }
+  .life-cover > img { object-position: 57% center }
+  .life-cover::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,#d6f4ffe0,transparent 61%); z-index: -1 }
+  .talent-deck { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .life-play { grid-template-columns: 1fr; gap: 15px }
+  .life-pass { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 7px 15px; padding: 14px 20px }
+  .life-age img, .life-age div small, .pocket { display: none }
+  .life-age h1 { font-size: 1.75rem }
+  .life-age > div { margin: 0 }
+  .life-stats { grid-row: 1 / 3; grid-column: 2; justify-content: space-around }
+  .life-pass progress { margin: 0 }
+  .pass-tools { grid-column: 1/-1; margin: 0; padding: 0; border-top: 1px dashed var(--seam) }
+  .pass-tools button { min-height: 32px; font-size: .85rem }
+  .life-recent { grid-column: 1 }
+  .life-result, .prep-grid { grid-template-columns: 1fr }
+  .life-result > img { min-height: 0; height: 240px }
+  .prep-ticket > img { height: 135px }
+  .prep-ticket > div { padding-block: 14px }
+  .prep-grid { gap: 15px }
+}
+@media (max-width: 690px) {
+  .isle-life { padding: 12px 0 34px }
+  .life-bar { margin: 0 0 11px; font-size: 14px; gap: 8px }
+  .life-tools { gap: 13px }
+  .life-bar button, .life-bar a { gap: 4px }
+  .life-cover { align-items: start; justify-content: center; border-radius: 24px; min-height: 0; padding-bottom: clamp(220px, 54vw, 300px); background: #cdf1ff }
+  .life-cover > img { top: auto; height: clamp(262px, 66vw, 360px); object-position: 86% center }
+  .life-cover::before { top: auto; height: clamp(263px,66vw,361px); z-index: 0; background: linear-gradient(#cdf1ff,transparent 32%) }
+  .cover-copy { padding: 27px 10px 0; text-align: center; position: relative }
+  .cover-copy .life-script { transform-origin: center; font-size: 27px; margin-bottom: 5px }
+  .cover-copy h1 { font-size: clamp(39px,10.8vw,54px) }
+  .cover-copy > p { font-size: 14px; margin: 10px 0 15px; font-weight: 500; line-height: 1.75 }
+  .cover-copy .life-actions { justify-content: center; gap: 10px }
+  .cover-copy .button { font-size: 14px; padding-inline: 15px; min-height: 43px }
+  .life-shelves { margin-top: 18px; gap: 9px }
+  .life-shelves button { flex-direction: column; text-align: center; padding: 12px 3px 14px; gap: 5px; border-radius: 17px }
+  .life-shelves button > svg:first-child { width: min(72%, 63px) }
+  .life-shelves strong { font-size: 15px }
+  .life-shelves small { font-size: 11px; line-height: 1.4 }
+  .life-heading { gap: 7px; align-items: start; margin-bottom: 16px }
+  .life-heading h1 { font-size: 23px }
+  .life-heading h1 small { font-size: 13px; padding: 5px 9px }
+  .life-heading p { font-size: .83rem; margin-top: 5px; max-width: 23em }
+  .life-heading .button { font-size: .83rem; gap: 4px; padding: 6px 13px; min-height: 38px }
+  .talent-deck { gap: 12px }
+  .talent-deck .talent-card { border-radius: 15px }
+  .talent-picture img { height: clamp(65px,19vw,103px) }
+  .talent-picture b, .talent-picture small { top: 6px; font-size: 11px; padding: 4px 8px }
+  .talent-picture b { right: 6px }
+  .talent-picture small { left: 6px }
+  .talent-copy { padding: 10px }
+  .talent-copy span { font-size: 12px }
+  .talent-copy strong { font-size: 16px }
+  .talent-copy small { font-size: 11px }
+  .deck-confirm { margin-top: 12px; font-size: 12px; gap: 6px; padding: 10px; bottom: 5px; border-radius: 17px; box-shadow: 0 0 16px #12426922 }
+  .deck-confirm .button { font-size: 13px; min-height: 42px; gap: 5px; padding: 8px 12px }
+  .attr-row { gap: 7px; padding: 6px 9px }
+  .prep-points { gap: 11px; padding: 16px }
+  .life-paper { border-radius: 20px }
+  .life-pass { padding: 12px 14px 5px; gap: 5px 12px }
+  .life-age { display: block; text-align: center }
+  .life-age > div { font-size: .72rem; text-align: center; margin-top: 4px }
+  .life-pass progress { height: 5px }
+  .life-age h1 { font-size: 1.48rem }
+  .life-stats { justify-content: space-between; gap: 4px }
+  .life-stats dd { font-size: 1.16rem }
+  .life-stats dt { font-size: .76rem }
+  .story-picture img { height: clamp(120px, 37vw, 190px) }
+  .story-picture.compact img { height: clamp(92px,27vw,140px) }
+  .story-picture strong { top: 10px; left: 10px; padding: 6px 11px; font-size: .82rem }
+  .story-content { padding: 16px }
+  .story-text { min-height: 180px }
+  .story-text p { font-size: .98rem; line-height: 1.7 }
+  .life-controls { display: grid; grid-template-columns: 1.3fr 1fr 42px; margin-top: 12px; row-gap: 11px }
+  .life-controls .button { min-height: 43px; font-size: .92rem; padding: 8px; gap: 6px }
+  .fast-btn { grid-column: span 3; justify-self: center; margin: 0 }
+  .life-choices { gap: 9px; margin-top: 14px }
+  .life-choices button { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; font-size: .94rem; padding: 9px 11px }
+  .life-choices button b, .life-choices button img { grid-row: span 2 }
+  .life-choices button small { margin-left: 0; font-size: .76rem }
+  .life-choices.careers button { display: flex; flex-direction: column; padding: 9px 2px }
+  .life-choices.careers img { display: none }
+  .life-choices.bottles button { display: flex; font-size: .85rem; padding: 9px 1px }
+  .life-shelves button:active { transform: scale(.97) }
+  .life-book { padding: 0 16px 20px }
+  .life-book header { padding: 14px 0 10px }
+  .life-book h2 { font-size: 1.25rem }
+  .book-tabs { gap: 5px }
+  .book-tabs button { padding: 7px 12px; font-size: .88rem }
+  .book-grid { grid-template-columns: 1fr }
+  .life-result > img { height: 190px }
+  .life-result .button, .life-modal .button { padding-inline: 16px; font-size: .92rem }
+}
+@media (max-width: 380px) {
+  .life-tools { gap: 9px }
+  .life-bar { font-size: .8rem }
+  .life-bar svg { width: 16px }
+  .life-actions { gap: 8px }
+  .cover-copy .button { padding-inline: 10px; font-size: 13px }
+  .life-shelves small { font-size: 10px }
+  .life-shelves strong { font-size: 14px }
+  .life-heading h1 { font-size: 20px }
+  .life-heading .button { font-size: .78rem; padding-inline: 9px }
+  .deck-confirm svg { display: none }
+  .story-content { padding: 14px }
+  .life-result .button, .life-modal .button { padding-inline: 12px; font-size: .8rem }
+}
