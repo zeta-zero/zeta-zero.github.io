@@ -1,308 +1,109 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import SpeechBubble from '../shared/SpeechBubble.vue'
-import { greetings, islandStats, recentUpdates } from '../../data/islandData.js'
+import IslandScene from '../island/IslandScene.vue'
+import Icon from '../island/Icon.vue'
+import { blogArticles } from '../../data/islandData.js'
 
-const greeting = ref(greetings[Math.floor(Math.random() * greetings.length)])
-const leaves = ref([])
-let leafTimer = null
-
-function spawnLeaf() {
-  if (leaves.value.length >= 2) return
-  leaves.value.push({
-    id: Date.now() + Math.random(),
-    x: Math.random() * 160 + 20,
-  })
-}
-
-onMounted(() => {
-  spawnLeaf()
-  leafTimer = setInterval(() => {
-    leaves.value = leaves.value.filter(l => Date.now() - l.id < 4000)
-    if (leaves.value.length < 2) spawnLeaf()
-  }, 4000)
-})
-
-onUnmounted(() => clearInterval(leafTimer))
+const featured = [
+  { slug: 'z_rtos/zRTOS0', cover: 'circuits', topic: 'RTOS', title: '从零开始设计 RTOS', description: '从点亮第一颗 LED 说起，在 STM32 上一步步搭出自己的实时操作系统。' },
+  { slug: 'bluetooth/BLEMesh1', cover: 'radio', topic: '蓝牙', title: 'BLE Mesh 通信协议', description: '跟着一条消息走过协议栈，看看蓝牙设备之间如何传递信息。' },
+  { slug: 'piecemeal_techs/FilteringAlgorithm', cover: 'coast', topic: '算法', title: '滤波算法', description: '用位置和速度的例子，试试怎样用卡尔曼滤波从噪声中找到信号。' },
+].map(item => ({ ...item, article: blogArticles.find(article => article.slug === item.slug) }))
+  .filter(entry => entry.article)
 </script>
 
 <template>
-  <div class="plaza-view">
-    <h1 class="view-title">
-      <img src="/assets/icons/icon-plaza-tree.svg" class="title-icon" width="32" height="32" alt="" />
-      广场大树
-    </h1>
-    <p class="view-sub">岛上最古老的树，见证了所有知识的生长。</p>
-
-    <div class="tree-container">
-      <svg viewBox="0 0 260 290" class="tree-svg" xmlns="http://www.w3.org/2000/svg" aria-label="广场大树">
-        <!-- Ground / Grass area -->
-        <ellipse cx="130" cy="240" rx="125" ry="35" fill="var(--card-green)" opacity="0.2" />
-        <ellipse cx="130" cy="240" rx="105" ry="28" fill="var(--card-teal)" opacity="0.15" />
-        <!-- Grass blades on ground -->
-        <g stroke="var(--card-green)" stroke-width="2" stroke-linecap="round" opacity="0.5">
-          <line x1="50" y1="232" x2="48" y2="220" />
-          <line x1="55" y1="234" x2="53" y2="223" />
-          <line x1="200" y1="230" x2="202" y2="218" />
-          <line x1="206" y1="232" x2="208" y2="221" />
-          <line x1="70" y1="238" x2="68" y2="227" />
-          <line x1="180" y1="236" x2="182" y2="224" />
-          <line x1="90" y1="240" x2="88" y2="229" />
-          <line x1="165" y1="239" x2="167" y2="228" />
-        </g>
-        <!-- Small flowers on ground -->
-        <g opacity="0.7">
-          <circle cx="65" cy="228" r="2.5" fill="var(--card-pink)" />
-          <circle cx="65" cy="228" r="1" fill="var(--card-yellow)" />
-          <circle cx="195" cy="224" r="2.2" fill="var(--card-purple)" />
-          <circle cx="195" cy="224" r="0.9" fill="var(--card-yellow)" />
-          <circle cx="175" cy="230" r="2" fill="var(--card-pink)" />
-          <circle cx="175" cy="230" r="0.8" fill="var(--card-yellow)" />
-        </g>
-
-        <!-- Tree shadow on ground — sits at grass surface level -->
-        <ellipse cx="135" cy="215" rx="40" ry="9" fill="rgba(90,74,58,0.08)" />
-
-        <!-- Trunk — wider at base, tapering into grass -->
-        <path d="M118 225 Q116 185 120 155 L122 105 L138 105 L140 155 Q144 185 142 225 Z"
-              fill="#8B7355" stroke="#6a5a40" stroke-width="1.5" />
-        <!-- Trunk bark lines -->
-        <line x1="125" y1="215" x2="124" y2="170" stroke="#6a5a40" stroke-width="0.8" opacity="0.4" />
-        <line x1="135" y1="220" x2="134" y2="165" stroke="#6a5a40" stroke-width="0.8" opacity="0.3" />
-        <!-- Root bumps — partially hidden in grass -->
-        <ellipse cx="118" cy="227" rx="8" ry="4" fill="#7a6548" />
-        <ellipse cx="142" cy="227" rx="8" ry="4" fill="#7a6548" />
-
-        <!-- Main crown — irregular organic shapes -->
-        <g class="crown-group" transform-origin="130px 115px">
-          <!-- Layer 1: deep green base — wide spread -->
-          <ellipse cx="110" cy="105" rx="62" ry="42" fill="var(--card-green)" class="crown-1" />
-          <ellipse cx="150" cy="110" rx="48" ry="36" fill="var(--card-green)" opacity="0.8" class="crown-1b" />
-          <ellipse cx="80" cy="113" rx="43" ry="33" fill="var(--card-green)" opacity="0.7" class="crown-1c" />
-
-          <!-- Layer 2: teal mid — asymmetrical spread -->
-          <ellipse cx="120" cy="80" rx="52" ry="38" fill="var(--card-teal)" class="crown-2" />
-          <ellipse cx="95" cy="86" rx="40" ry="30" fill="var(--card-teal)" opacity="0.8" class="crown-2b" />
-          <ellipse cx="145" cy="84" rx="36" ry="28" fill="var(--card-teal)" opacity="0.6" class="crown-2c" />
-
-          <!-- Layer 3: warm yellow-green highlight -->
-          <ellipse cx="115" cy="62" rx="42" ry="30" fill="var(--card-yellow)" opacity="0.45" class="crown-3" />
-          <ellipse cx="140" cy="66" rx="33" ry="24" fill="var(--card-yellow)" opacity="0.35" class="crown-3b" />
-
-          <!-- Layer 4: bright lime top highlight -->
-          <ellipse cx="125" cy="48" rx="38" ry="26" fill="var(--card-lime)" class="crown-4" />
-          <ellipse cx="105" cy="52" rx="30" ry="20" fill="var(--card-lime)" opacity="0.7" class="crown-4b" />
-        </g>
-
-        <!-- Fruits scattered in crown -->
-        <circle cx="75" cy="90" r="4.5" fill="var(--card-pink)" class="fruit" />
-        <circle cx="155" cy="85" r="4" fill="var(--card-yellow)" class="fruit fruit-2" />
-        <circle cx="95" cy="64" r="3.8" fill="var(--card-pink)" class="fruit fruit-3" />
-        <circle cx="142" cy="56" r="4" fill="var(--card-yellow)" class="fruit fruit-4" />
-        <circle cx="115" cy="98" r="3.5" fill="var(--card-pink)" class="fruit fruit-5" />
-        <circle cx="62" cy="102" r="3.2" fill="var(--card-yellow)" class="fruit fruit-6" />
-      </svg>
-
-      <!-- Falling leaves -->
-      <div
-        v-for="leaf in leaves"
-        :key="leaf.id"
-        class="falling-leaf"
-        :style="{ left: leaf.x + 'px' }"
-      >
-        <img src="/assets/icons/icon-plaza-leaf.svg" width="14" height="14" alt="" />
-      </div>
-    </div>
-
-    <SpeechBubble
-      v-if="greeting"
-      :text="greeting.text"
-      :speaker="greeting.speaker"
-      class="greeting-bubble"
-    />
-
-    <div class="recent-updates">
-      <h2 class="section-heading">最近的果实</h2>
-      <div class="update-cards">
-        <div
-          v-for="(item, i) in recentUpdates"
-          :key="i"
-          class="update-card card"
-          :class="'card-' + item.cardColor"
-        >
-          <span class="update-year">{{ item.year }}</span>
-          <span class="update-text">{{ item.text }}</span>
+  <IslandScene />
+  <section class="selection wrap" aria-labelledby="notes-title">
+    <header>
+      <h2 id="notes-title">
+        <svg class="sketch" viewBox="0 0 56 56" stroke="#153955" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
+          <g transform="rotate(-10 28 28)">
+            <rect x="8" y="7" width="34" height="43" rx="5" fill="#fff"/>
+            <path d="M14 6h26a3 3 0 0 1 3 3v32H14c-3 0-5 1-6 4V12a6 6 0 0 1 6-6Z" fill="#60d0c6"/>
+            <path d="M16 7v33M15 46h23"/>
+            <rect x="21" y="14" width="16" height="9" rx="2" fill="#fffdf1" stroke-width="2"/>
+            <path d="M25 18.5h8" stroke-width="1.8"/>
+          </g>
+          <path d="m29 36 14-23 8 5-15 23-9 5Z" fill="#ffd04b"/>
+          <path d="M29 36l7 5-9 5Z" fill="#fffce2"/>
+          <path d="m43 13 1.7-3q2-2.5 5-.4l2.5 1.7q2.1 1.5.7 3.8L51 18Z" fill="#ff8b67"/>
+        </svg>
+        岛上手记
+        <span>Island Notes</span>
+      </h2>
+      <router-link class="more" to="/blog">全部手记 <Icon name="arrow" :size="18" /></router-link>
+    </header>
+    <div class="stories">
+      <router-link v-for="item in featured" :key="item.slug" class="story"
+                   :to="{ path: '/blog', query: { post: item.slug } }">
+        <div class="art"><img :src="'/island/' + item.cover + '.webp'" alt="" width="600" height="288" /></div>
+        <div class="excerpt">
+          <div class="meta">
+            <span>{{ item.topic }}</span>
+            <time v-if="item.article.modtime" :datetime="item.article.modtime.replaceAll('/', '-')">{{ item.article.modtime.replaceAll('/', '.') }}</time>
+          </div>
+          <h3>{{ item.title }}<Icon name="arrow" :size="19" /></h3>
+          <p>{{ item.description }}</p>
         </div>
-      </div>
+      </router-link>
     </div>
-
-    <!-- Island Stats -->
-    <div class="stats-row">
-      <div class="stat-pill">
-        <img src="/assets/icons/icon-plaza-stat-blog.svg" width="16" height="16" alt="" />
-        <span class="stat-num">{{ islandStats.blogs }}</span>
-        <span class="stat-label">博客</span>
-      </div>
-      <div class="stat-pill">
-        <img src="/assets/icons/icon-plaza-stat-skills.svg" width="16" height="16" alt="" />
-        <span class="stat-num">{{ islandStats.skills }}</span>
-        <span class="stat-label">技能</span>
-      </div>
-      <div class="stat-pill">
-        <img src="/assets/icons/icon-plaza-stat-projects.svg" width="16" height="16" alt="" />
-        <span class="stat-num">{{ islandStats.projects }}</span>
-        <span class="stat-label">项目</span>
-      </div>
-    </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.plaza-view {
-  max-width: 650px;
-  margin: 0 auto;
-  padding: var(--space-lg);
-  animation: fade-in-up 0.6s ease both;
-}
-
-.view-title {
-  font-size: 2rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--c-text-heading);
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-xs);
-}
-
-.title-icon {
-  flex-shrink: 0;
-}
-
-.view-sub {
-  font-size: 1rem;
-  color: var(--c-text-muted);
-  margin-bottom: var(--space-lg);
-}
-
-/* ---------- Tree ---------- */
-.tree-container {
-  position: relative;
-  width: 260px;
-  height: 290px;
-  margin: 0 auto var(--space-md);
-}
-
-.tree-svg {
-  width: 100%;
-  height: 100%;
+.selection { padding-block: clamp(19px, 2.1vw, 38px) clamp(55px,6vw,100px) }
+header, h2, .meta, h3, .more { display: flex; align-items: center }
+header { justify-content: space-between; margin-bottom: 24px }
+h2 { gap: 12px; font-size: clamp(1.66rem,2.25vw,2.2rem); font-weight: 950; line-height: 1.3; letter-spacing: .025em }
+h2 span { margin-left: 2px; color: var(--teal); font: 700 .78em/1 var(--script); transform: rotate(-4deg); letter-spacing: 0 }
+.sketch { width: 1.4em; height: 1.4em }
+.more { gap: 9px; font-size: .97rem; font-weight: 800; padding: 9px 0 9px 14px }
+.more svg, h3 svg { transition: transform .2s var(--ease) }
+.stories { display: grid; gap: clamp(20px,2vw,31px); grid-template-columns: repeat(3,minmax(0,1fr)) }
+.story {
+  --tag: #fff0bd;
+  --text: #82510b;
   display: block;
+  overflow: hidden;
+  border: 1px solid #2142400f;
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 4px 0 #67431408, 0 6px 24px #68542a0e;
+  transition: transform .28s var(--ease), box-shadow .25s ease;
 }
-
-.crown-group > * {
-  transform-origin: 130px 105px;
+.story:nth-child(2) { --tag: #ddf1ff; --text: #15629b }
+.story:nth-child(3) { --tag: #dff7ea; --text: #166747 }
+.art { overflow: hidden; aspect-ratio: 2.02 }
+.art img { width: 100%; height: 100%; object-fit: cover; object-position: 43% 50%; transition: transform .5s var(--ease) }
+.excerpt { padding: 20px 22px 24px }
+.meta { gap: 12px; font-size: .84rem; font-weight: 800; color: var(--muted) }
+.meta span { background: var(--tag); color: var(--text); padding: 3px 12px; border-radius: 30px }
+h3 { font-size: clamp(1.15rem,1.48vw,1.46rem); line-height: 1.45; font-weight: 900; margin: 13px 0 8px; justify-content: space-between; gap: 5px }
+h3 svg { flex-shrink: 0; transform: rotate(-40deg) }
+.excerpt p { color: var(--muted); font-size: .95rem; line-height: 1.8 }
+@media (hover:hover) and (pointer:fine) {
+  .story:hover { transform: translateY(-6px); box-shadow: 0 6px 0 #67431405, 0 15px 32px #68542a1c }
+  .story:hover img { transform: scale(1.055) }
+  .more:hover, .story:hover h3 { color: var(--teal) }
+  .more:hover svg, .story:hover h3 svg { transform: translateX(3px) }
 }
-
-.crown-1  { animation: sway 4s ease-in-out infinite; }
-.crown-1b { animation: sway 4.3s ease-in-out infinite 0.3s; }
-.crown-1c { animation: sway 3.7s ease-in-out infinite 0.6s; }
-.crown-2  { animation: sway 4.5s ease-in-out infinite 0.5s; }
-.crown-2b { animation: sway 4.8s ease-in-out infinite 0.8s; }
-.crown-2c { animation: sway 4.1s ease-in-out infinite 1.0s; }
-.crown-3  { animation: sway 3.8s ease-in-out infinite 0.8s; }
-.crown-3b { animation: sway 4.2s ease-in-out infinite 1.1s; }
-.crown-4  { animation: sway 4.2s ease-in-out infinite 1.2s; }
-.crown-4b { animation: sway 3.9s ease-in-out infinite 1.4s; }
-
-.fruit {
-  animation: pulse-glow 3s ease-in-out infinite;
+@media (max-width: 940px) {
+  .stories { gap: 14px }
+  .excerpt { padding: 16px }
+  h3 svg { display: none }
 }
-.fruit-2 { animation-delay: 0.6s; }
-.fruit-3 { animation-delay: 1.2s; }
-.fruit-4 { animation-delay: 1.8s; }
-.fruit-5 { animation-delay: 2.4s; }
-.fruit-6 { animation-delay: 0.3s; }
-
-/* ---------- Falling Leaves ---------- */
-.falling-leaf {
-  position: absolute;
-  top: 80px;
-  animation: leaf-fall 3.5s ease-in forwards;
-  pointer-events: none;
+@media (max-width: 760px) {
+  .stories { grid-template-columns: 1fr; gap: 22px }
+  .story { border-radius: 21px }
+  .art { aspect-ratio: 2.35 }
+  .excerpt { padding: 18px 20px 22px }
+  h3 { margin-top: 10px; font-size: 1.32rem }
+  h3 svg { display: block }
+  header { margin-bottom: 18px }
+  h2 { gap: 8px; font-size: 1.45rem }
+  .more { font-size: .86rem; gap: 6px }
 }
-
-/* ---------- Greeting Bubble ---------- */
-.greeting-bubble {
-  margin: 20px auto;
-}
-
-/* ---------- Recent Updates ---------- */
-.recent-updates {
-  margin-top: var(--space-md);
-}
-
-.section-heading {
-  font-size: 1.15rem;
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--c-text-heading);
-  margin-bottom: 10px;
-}
-
-.update-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.update-card {
-  padding: 12px var(--space-md);
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.update-year {
-  font-weight: 700;
-  font-size: 0.82rem;
-  color: var(--c-accent-mint);
-  white-space: nowrap;
-}
-
-.update-text {
-  font-size: 0.95rem;
-  color: var(--c-text-body);
-}
-
-/* ---------- Stats Row ---------- */
-.stats-row {
-  display: flex;
-  gap: var(--space-md);
-  margin-top: var(--space-lg);
-  justify-content: center;
-}
-
-.stat-pill {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--c-bg-content);
-  border-radius: var(--radius-pill);
-  padding: 6px 16px;
-  box-shadow: 0 2px 0 0 rgba(189, 174, 160, 0.2);
-}
-
-.stat-num {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.1rem;
-  color: var(--c-text-heading);
-}
-
-.stat-label {
-  font-size: 0.78rem;
-  color: var(--c-text-muted);
-  font-weight: 500;
+@media (max-width: 415px) {
+  h2 span { display: none }
 }
 </style>

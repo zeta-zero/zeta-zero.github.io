@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="surf" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#0eb6cd"/>
+      <stop offset=".3" stop-color="#27d4df"/>
+      <stop offset=".7" stop-color="#73efdf"/>
+      <stop offset="1" stop-color="#b1f9da"/>
+    </linearGradient>
+    <path id="star" fill="#fff" d="M0 -14Q0 -1 10 0Q0 1 0 14Q0 1-10 0Q0 -1 0 -14"/>
+    <path id="fish" d="M0 0Q-17-16-36-2L-45-8Q-41 0-45 8L-36 2Q-17 16 0 0" fill="#079ca9"/>
+    <path id="wave" d="M-5-10H806V163Q769 183 732 167Q697 168 668 148Q627 126 585 148Q574 155 556 153Q509 185 450 149Q410 146 380 122Q318 96 260 133Q247 145 225 141Q149 175 84 146Q41 148-5 126Z"/>
+  </defs>
+  <use href="#wave" y="12" fill="#d6ad67" opacity=".42"/>
+  <use href="#wave" y="5" fill="#fffef4" stroke="#fffef4" stroke-width="8"/>
+  <use href="#wave" fill="url(#surf)"/>
+  <g stroke-linecap="round" fill="none">
+    <path d="M0 30Q43 63 115 44Q180 30 234 53T360 44T488 59Q547 91 631 55T803 76M102 0Q155 45 232 10T374 23T498 13" stroke="#acf5fc" stroke-width="10" opacity=".25"/>
+    <path d="M0 124Q42 147 84 132Q151 120 184 138Q210 152 260 117Q282 105 308 104M415 120Q442 134 458 131Q529 154 581 126M694 152Q719 162 746 151T807 141" stroke="#ebfff4" stroke-width="4"/>
+    <path d="M7 85Q46 105 108 78T216 81M266 60Q308 50 331 57M368 74Q418 80 442 93T510 88M763 94Q790 86 806 92" stroke="#b7ffed" stroke-width="6" opacity=".8"/>
+    <path d="M-5 20L35 23M61 109L75 107M112 90L129 87M144 63L164 62M181 63L192 66M256 82L283 78M290 28L320 25M339 21L362 23M457 22L468 25M477 28L500 29M541 96L573 97M596 37L627 30M643 72L679 74" stroke="#ebfffb" stroke-width="4" opacity=".85"/>
+  </g>
+  <g opacity=".43">
+    <use href="#fish" transform="translate(143 30) rotate(14)"/>
+    <use href="#fish" transform="translate(88 44) rotate(18) scale(.64)"/>
+    <use href="#fish" transform="translate(110 61) rotate(22) scale(.68)"/>
+    <use href="#fish" transform="translate(493 63) rotate(-4) scale(-1.2 1.2)"/>
+    <use href="#fish" transform="translate(551 43) rotate(5) scale(-.83 .83)"/>
+  </g>
+  <g stroke="#fff" stroke-width="2" fill="none">
+    <circle cx="28" cy="125" r="4"/><circle cx="41" cy="124" r="2"/><circle cx="119" cy="163" r="6"/><circle cx="134" cy="166" r="3"/>
+    <circle cx="244" cy="113" r="4"/><circle cx="259" cy="103" r="6"/><circle cx="372" cy="115" r="4"/><circle cx="543" cy="131" r="5"/><circle cx="560" cy="124" r="3"/><circle cx="611" cy="150" r="5"/><circle cx="670" cy="117" r="7"/><circle cx="790" cy="169" r="5"/>
+  </g>
+  <use href="#star" transform="translate(67 51) scale(.64)"/>
+  <use href="#star" transform="translate(194 98) scale(.76)"/>
+  <use href="#star" transform="translate(210 106) scale(.38)"/>
+  <use href="#star" transform="translate(259 44)"/>
+  <use href="#star" transform="translate(391 35) scale(.53)"/>
+  <use href="#star" transform="translate(468 100)"/>
+  <use href="#star" transform="translate(600 66) scale(.78)"/>
+  <use href="#star" transform="translate(686 128) scale(.76)"/>
+</svg>

@@ -1,16 +1,24 @@
 import { defineConfig } from 'vite'
-import { resolve } from 'path'
 import vue from '@vitejs/plugin-vue'
 import Markdown from 'vite-plugin-md';
 import code from '@yankeeinlondon/code-builder'
 import meta from '@yankeeinlondon/meta-builder'
 import link from '@yankeeinlondon/link-builder'
 import { ViteToml } from 'vite-plugin-toml'
-import mdkatex from 'markdown-it-katex'
-import xKatex from 'katex'
+// GitHub Pages serves static files. Give each public history route an entry
+// so shared links work without a rewrite service or a custom error page.
+const staticEntries = {
+    name: 'island-static-routes',
+    enforce: 'post',
+    apply: 'build',
+    generateBundle(_, bundle) {
+        const source = bundle['index.html'].source
+        for (const path of ['about', 'blog', 'skills', 'projects', 'relax', 'relax/game2048']) {
+            this.emitFile({ type: 'asset', fileName: path + '/index.html', source })
+        }
+    },
+}
 
-
-// https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
         vue({
@@ -26,19 +34,7 @@ export default defineConfig({
             // },
         }),
         ViteToml(),
+        staticEntries,
     ],
-    resolve: {
-        alias: {
-            'vue': 'vue/dist/vue.esm-bundler.js'
-        },
-    },
     base: '/',
-    // pages: {
-    //     relaxgame2048: {
-    //       entry: 'src/pages/page1/main.js',
-    //       filename: 'game2048.html',
-    //       title: '2048',
-    //     },
-    //     // Add more pages as needed
-    //   },
 })

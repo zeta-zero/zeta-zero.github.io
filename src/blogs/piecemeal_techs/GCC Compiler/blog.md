@@ -1,189 +1,190 @@
+---
+layout: post
+title: 用 Arm GCC 和 Makefile 构建 Cortex-M 固件
+series: techs
+modtime: 2024/12/13
+---
 
-## 交叉链接类型
+从 IDE 迁到命令行时，我先拿一个不依赖开发板的 C 函数试编译。能生成目标文件后，再接入启动汇编、芯片初始化和链接脚本。这样遇到错误，就知道该先查工具链，还是查板级配置。
 
-### crosstool-ng中交叉编译前缀的命名规则
-crosstool-ng中，交叉编译器的(前缀)的名字的命名规则是 :  
-arch [-vendor] [-os] [-(gnu)eabi]
-|规则|描述|
-|---|---|
-|arch	| 体系架构, 如ARM, MIPS|
-|vendor	| 工具链提供商|
-|os	| 目标操作系统|
-|eabi	| 嵌入式应用二进制接口(Embedded Application Binary Interface)|
+下面以 **Cortex-M4、Thumb 指令集、软件浮点** 为例，使用 Arm GNU Toolchain、GNU Make 和带 `mkdir -p` 的 POSIX shell。在 Windows 上可以用 WSL 或配置好工具链的 MSYS2 环境。文中的构建步骤不涉及烧录。
 
-根据对操作系统的支持与否, ARM GCC可分为支持和不支持操作系统, 如
-- arm-none-eabi : 这个是没有操作系统的
-- arm-none-linux-eabi：用于Linux的, 使用Glibc
+## 该选哪个交叉编译器
 
-|工具链|裸机/系统|架构|可编译的程序|
-|---|---|---|---|
-|arm-none-eabi-|裸机|ARM7、Cortex-M 和 Cortex-R|ARM Linux 的 boot、kernel|
-|arm-none-linux-gnueabi-|系统|ARM 架构|ARM Linux 的u-boot、kernel、linux应用等|
-|arm-eabi-|Android|ARM 架构||
-|armcc|裸机|ARM 架构|u-boot、kernel|
-|arm-none-uclinuxeabi-|||uCLinux|
-|arm-none-symbianelf-|||uCLinux|
+先问程序运行在哪儿。单片机上即便使用了 RTOS，通常仍然需要面向裸机环境的工具链。运行在 Linux 用户空间的程序则要匹配目标系统的 ABI、启动文件和运行库。
 
-其他的工具链
-arm-linux-gnueabihf-：ARM32架构；编译目标运行于Linux上；嵌入式，默认支持armhf，使用glibc。
+| 常见前缀 | 典型目标 |
+| --- | --- |
+| `arm-none-eabi-` | 32 位 Arm 裸机或 MCU 上的 RTOS，常见于 Cortex-M |
+| `arm-linux-gnueabi-` | 32 位 Arm Linux 用户程序，采用基础浮点调用约定 |
+| `arm-linux-gnueabihf-` | 32 位 Arm Linux 的硬浮点 ABI 环境 |
+| `aarch64-linux-gnu-` | 64 位 Arm Linux 应用 |
+| `aarch64-none-elf-` | AArch64 裸机环境 |
 
-arm-none-linux-gnueabihf-：ARM架构；没有特定厂商；编译目标运行在Linux操作系统上，linux kernel、linux app、uboot等；基于gcc使用glibc库，嵌入式平台；默认支持armhf。
+类似 crosstool-NG 的工具链常把架构、厂商、目标系统和 ABI 等信息组合到前缀里。字段可能省略，例如 `arm-none-linux-gnueabihf-` 比表里的写法多了一个厂商字段。不要单靠 `none` 这个词判断有没有操作系统。
 
-aarch64-linux-gnu-：ARM64架构；编译目标运行于Linux上；使用glibc。
+ABI 是应用二进制接口，它约定函数怎样传参、结果放在哪里等细节。ELF 是文件格式。两个文件都能用 ELF 工具打开，并不意味着它们可以链接进同一个工程。
 
-arm-none-uclinuxeabi-：ARM架构；没有特定厂商；用于UCLinux操作系统；使用glibc。
-
-aarch64-linux-gnu-：ARM64架构；编译目标运行在Linux操作系统上；使用glibc。
-
-aarch64-none-linux-gnu-：ARM64架构；不特定厂商；运行在Linux操作系统上；使用glibc。
-
-aarch64-none-elf-：ARM64架构，不特定厂商；偏向裸驱系统。
-
-#### arch部分
-
-统架构, 表示交叉编译器，是用于哪个目标系统架构中，用于那个平台中的  
-arch的值，常见的有很多种，比如arm，x86，mips等等。
-
-#### vendor部分
-生成厂家，提供商, 表示谁提供的，即谁制作出来这个交叉编译器的  
-
-#### os部分
-内核，用此交叉编译器，编译出来的程序，所运行的目标系统  
-主要有两种：Linux 和 bare-metal
-
-#### system部分
-主要表示的，交叉编译器所选择的库函数和目标系统  
-eabi : 嵌入式二进制文件
-abi : 二进制文件
-
-******
-
-### Makefile / GCC的使用方式
-
-#### GCC
-##### arm-none-eabi
 ```bash
-arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -g -Os -std=gnu99 -Wall -fdata-sections -ffunction-sections -specs=nosys.specs -specs=nano.specs -DDXX01 -DDXX02 -Ipath01/path02 -c xxx.c -o xxx.o
+arm-none-eabi-gcc --version
+arm-none-eabi-gcc -dumpmachine
+arm-none-eabi-gcc -print-multi-lib
 ```
-- -m : 平台架构，
-        -mcpu=cortex-m4(cortex-m4架构)
-        -mthumb(生成 Thumb 指令集的代码)
-        -mfloat-abi=soft(软件浮点计算)
-        -m486(486架构)
-- -g : 生成调试信息
-- -O : 优化等级，-O0(Optimize Free) / -O1 / -O2 / -Os / -O3
-- -std= : 编译标准，-std=gun99 / -std=c++11 / -std=c99
-- -Wall : 显示所有警告信息
-- -c : 只激活预处理，编译和汇编，编译成obj文件
-- -S : 只激活预处理和编译，编译成汇编代码
-- -o : 指定输出，缺省时，编译成a.out
-- -I : 添加头文件搜索目录，如-Ipath01/paht02
-- -static : 禁止使用共享链接
-- -fdata-sections -ffunction-sections : 将数据和函数分别放置在不同的节中，链接器可以根据需要丢弃未使用的节，进一步减小代码大小。
-- -specs=: 指定链接器使用特定文件文件，其中nosys.specs 和 nano.specs这些文件通常包含一些针对嵌入式系统的特殊设置，比如使用新的库或定义一些符号。
-- -D : 定义宏定义 -DDXXX01,定义一个DXXX01的宏定义，等效"#define DXXX01"
 
-```bash
-arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -Txxxlink.ld -Wl,--gc-sections -Wl,-Map=xxxmap.map --specs=nosys.specs --specs=nano.specs xxx1.o xxx2.o xxx3.o -o xxxout.elf
+第二条预期输出 `arm-none-eabi`。第三条列出安装包提供的多套预编译库及选项组合。若找不到命令，先查当前终端的 `PATH`，以及 IDE 有没有偷偷指定另一套编译器。
+
+## 先生成一个目标文件
+
+在空的练习目录里创建 `sample.c`。为便于观察汇编，这个函数只做整数运算，输入范围约定为 0 到 4095。
+
+```c
+#include <stdint.h>
+
+uint32_t sample_to_mv(uint16_t raw)
+{
+    return ((uint32_t)raw * 3300U + 2047U) / 4095U;
+}
 ```
-- -T : 指定链接脚本，例如-Txxxlink.ld指定xxxlink.ld为链接脚本
-- -Wl : -Wl,--gcc-sections:告诉链接器丢弃未使用的节，减小输出文件大小。
-        -Wl,-Map=xxxmap.map 生成一个名为 xxxmap.map 的映射文件，用于查看程序的内存布局。
-- --fdata-sections --ffunction-sections : 将数据和函数分别放置在不同的节中，链接器可以根据需要丢弃未使用的节，进一步减小代码大小。
+
+先查看汇编，再生成目标文件和反汇编清单。
 
 ```bash
-arm-none-eabi-objcopy -O ihex xxxout.elf xxxout.hex
-arm-none-eabi-objcopy -O binary xxxout.elf xxxout.bin
+arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -Os -S sample.c -o sample.s
+arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -Os -g -Wall -Wextra -std=gnu11 -c sample.c -o sample.o
+arm-none-eabi-objdump -d -S sample.o
+arm-none-eabi-readelf -A sample.o
 ```
-- 将目标文件（通常是 ELF 格式）转换为其他格式。
-- -O ihex: 选项指定了输出文件的格式为 Intel HEX。Intel HEX 是一种文本格式，常用于存储微控制器程序的十六进制代码。
-- -O binary: 选项指定了输出文件的格式为原始二进制格式。
 
+能看到 `sample_to_mv` 符号和对应指令，就跑通了从 C 到目标文件的过程。这里故意没有 `main`，也不需要启动文件。`sample.o` 仍是可重定位目标文件，不能直接当固件烧录。
 
-#### Makefile 文本
-```bash
-# Target settings
-TARGET = filename   #生成目标文件的名称
-BUILD_DIR = build   #目标目录的名称
+| GCC 参数 | 停在哪一步或改变了什么 |
+| --- | --- |
+| `-E` | 预处理后停止，用来查宏展开和条件编译 |
+| `-S` | 编译为汇编文本后停止 |
+| `-c` | 汇编为目标文件，不做链接 |
+| `-o 路径` | 指定当前步骤的输出文件 |
+| `-Iinclude`、`-DBOARD_REV=2` | 增加头文件搜索目录、定义预处理宏 |
+| `-std=gnu11` | 使用带 GNU 扩展的 C11。严格 C11 可选择 `-std=c11` |
+| `-g`、`-Og`、`-Os` | 分别用于生成调试信息、兼顾调试的优化、倾向减小体积的优化 |
+| `-Wall -Wextra` | 启用两组常用警告，仍有其他诊断需要按项目开启 |
 
-# Source directories (add paths as needed)
-SOURCE_DIRS = 	xxx/xxx/xxx xxx   #编译需要的文件路径
-TARGET_STARTUP = xxx.s            #嵌入式编译需要的汇编启动文件
+## 浮点设置要贯穿编译和链接
 
-LDSCRIPT = xxx.ld     #指定链接脚本
+同系列芯片的 FPU 配置可能不同。先查芯片手册，再核对 SDK 预编译库的参数。`-mcpu=cortex-m4` 指定内核，`-mthumb` 指定 Thumb 模式，浮点指令和传参方式还要看下面这组选项。
 
-VPATH = $(SOURCE_DIRS)
+| `-mfloat-abi` | 浮点运算 | 参数传递 |
+| --- | --- | --- |
+| `soft` | 使用软件库调用 | 基础调用约定 |
+| `softfp` | 目标允许时可以生成硬件浮点指令 | 仍采用基础调用约定 |
+| `hard` | 目标允许时可以生成硬件浮点指令 | 使用硬浮点调用约定 |
 
-# Compiler and tools
-CC = arm-none-eabi-gcc
-LD = arm-none-eabi-ld
-AR = arm-none-eabi-ar
-AS = arm-none-eabi-as
-OBJCOPY = arm-none-eabi-objcopy
-OBJDUMP = arm-none-eabi-objdump
-SIZE = arm-none-eabi-size
+如果芯片确实带有 FPv4-SP-D16，且配套库采用硬浮点 ABI，可以考虑 `-mfpu=fpv4-sp-d16 -mfloat-abi=hard`。还要确认启动代码按芯片要求启用了 FPU。不能只改某个源文件的参数，否则链接时可能遇到 `uses VFP register arguments`。
 
-# Processor specific flags
-CPU = -mthumb -mcpu=cortex-m4   #编译的目标平台
-FPU = -mfloat-abi=soft          #浮点计算模式: soft / hard
-FLOAT = 
-TARGET_ARCH = $(CPU) $(FPU) $(FLOAT)
+查这类问题时，用 `arm-none-eabi-readelf -A 文件名.o` 比较目标文件属性，重点看 `Tag_ABI_VFP_args` 等字段。个别汇编文件可能没有完整属性，还要回到实际编译命令核对。切换 ABI 后，用新的构建目录重新编译整个工程。
 
-# Compiler flags
-CFLAGS = $(TARGET_ARCH) -g -Os -std=gnu99 -Wall -fdata-sections -ffunction-sections
-CFLAGS += -specs=nosys.specs -specs=nano.specs
-CFLAGS += -Dxxx00                          # 宏定义内容
-CFLAGS += $(addprefix -I, $(SOURCE_DIRS))  # Add all source directories as include paths
-SFLAGS = $(CPU) -g 
+## 把板级文件接进 Makefile
 
-# Linker script
-LDFLAGS = $(CPU) -T$(LDSCRIPT) -Wl,--gc-sections -Wl,-Map=$(BUILD_DIR)/$(TARGET).map
-LDFLAGS += --specs=nosys.specs --specs=nano.specs
+接下来需要已有的、适配目标芯片的板级工程。下面的文件名是示例，启动代码和链接脚本应从**同一套板级支持包**取得，不能只凭内核型号互换。
 
-# Source files
-SRC_FILES := $(foreach dir,$(SOURCE_DIRS),$(wildcard $(dir)/*.c))     # Gather all .c files from source directories
-STARTUP_OBJ := $(BUILD_DIR)/$(notdir $(TARGET_STARTUP:.s=.o))
-OBJ_FILES := $(addprefix $(BUILD_DIR)/, $(notdir $(SRC_FILES:.c=.o))) # Convert to object file list in build directory
+```text
+firmware/
+  Makefile
+  include/
+    board.h
+  src/
+    main.c
+    system.c
+  drivers/
+    uart.c
+  startup/
+    startup.s
+  linker/
+    board.ld
+```
 
-# Rules
-.PHONY: all clean print
+用 `arm-none-eabi-gcc -print-file-name=nano.specs` 和 `arm-none-eabi-gcc -print-file-name=nosys.specs` 检查工具链是否带有对应文件。若只原样输出文件名，先核对安装内容。下例采用带 newlib-nano 和 libnosys 的工具链。
 
-all: $(BUILD_DIR) $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET).bin
+```makefile
+TARGET := firmware
+BUILD := build
+PREFIX := arm-none-eabi-
+CC := $(PREFIX)gcc
+OBJCOPY := $(PREFIX)objcopy
+SIZE := $(PREFIX)size
 
-# Ensure the build directory exists
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
+CPU := -mcpu=cortex-m4 -mthumb -mfloat-abi=soft
+NANO := --specs=nano.specs
+LDSCRIPT := linker/board.ld
+STARTUP := startup/startup.s
+SOURCES := $(wildcard src/*.c drivers/*.c)
+OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES))
+STARTUP_OBJ := $(BUILD)/startup/startup.o
+ALL_OBJ := $(STARTUP_OBJ) $(OBJECTS)
+ELF := $(BUILD)/$(TARGET).elf
 
-# Compile source files into object files
-$(BUILD_DIR)/%.o: %.s
-	$(AS) $(SFLAGS) -c $(TARGET_STARTUP) -o $(STARTUP_OBJ)
+CPPFLAGS := -Iinclude -DBOARD_REV=2
+CFLAGS := $(CPU) $(NANO) -std=gnu11 -g -Os -Wall -Wextra
+CFLAGS += -ffunction-sections -fdata-sections
+LDFLAGS := $(CPU) $(NANO) --specs=nosys.specs -T$(LDSCRIPT)
+LDFLAGS += -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(TARGET).map
 
-$(BUILD_DIR)/%.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+.PHONY: all
+all: $(BUILD)/$(TARGET).hex $(BUILD)/$(TARGET).bin
 
+$(BUILD)/%.o: %.c Makefile
+	mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
-# Link object files into an ELF binary
-$(BUILD_DIR)/$(TARGET).elf: $(OBJ_FILES) $(STARTUP_OBJ)
-	$(CC) $(LDFLAGS) $(OBJ_FILES) $(STARTUP_OBJ) -o $@
+$(STARTUP_OBJ): $(STARTUP) Makefile
+	mkdir -p $(@D)
+	$(CC) $(CPU) -g -c $< -o $@
+
+$(ELF): $(ALL_OBJ) $(LDSCRIPT) Makefile
+	$(CC) $(LDFLAGS) $(ALL_OBJ) $(LDLIBS) -o $@
 	$(SIZE) $@
 
-# Generate a HEX file from the ELF binary
-$(BUILD_DIR)/$(TARGET).hex: $(BUILD_DIR)/$(TARGET).elf
+$(BUILD)/%.hex: $(BUILD)/%.elf
 	$(OBJCOPY) -O ihex $< $@
 
-# Generate a BIN file from the ELF binary
-$(BUILD_DIR)/$(TARGET).bin: $(BUILD_DIR)/$(TARGET).elf
+$(BUILD)/%.bin: $(BUILD)/%.elf
 	$(OBJCOPY) -O binary $< $@
 
-# Clean up build files
-clean:
-	del /Q $(BUILD_DIR)\*.o $(BUILD_DIR)\*.elf $(BUILD_DIR)\*.map
-
-
-print:
-	@echo "SRC_FILES: $(SRC_FILES)"
-	@echo "TARGET_STARTUP : $(TARGET_STARTUP)"
-	@echo "OBJ_FILES: $(OBJ_FILES)"
-	@echo "STARTUP_OBJ : $(STARTUP_OBJ)"
+-include $(OBJECTS:.o=.d)
 ```
 
+注意保留规则命令行开头的 **Tab**。先用 `make -n` 预览将要执行的命令，再用 `make -j4` 构建。第一次检查输出时，我重点看这四处。
+
+1. **路径是否重复。** `src/uart.c` 和 `drivers/uart.c` 会生成不同子目录下的目标文件。若先用 `notdir` 抹去路径，同名文件就容易互相覆盖。`wildcard` 只取列出的目录，新增子目录要显式加入。
+2. **依赖是否完整。** `$<` 取第一个依赖，`$@` 是当前目标，`$(@D)` 是它的目录。`-MMD -MP` 生成用户头文件依赖和相应的空规则。链接脚本也列为依赖，修改后会重新链接。
+3. **启动汇编是否需要预处理。** 示例的 `.s` 文件直接交给 GCC 驱动汇编。若 SDK 提供的是含 `#include` 或条件宏的 `.S`，保留大写扩展名，在汇编规则里也传入 `$(CPPFLAGS)`，并按需生成头文件依赖。
+4. **链接时使用了哪些库。** `nano.specs` 在编译和链接时选择 newlib-nano 的配套配置。`nosys.specs` 提供无操作系统环境的占位系统调用，不能自动把 `printf` 接到 UART。若 SDK 已接管系统调用或启动文件，优先核对原工程的链接选项。
+
+## ELF、HEX 和 BIN 分别看什么
+
+```bash
+arm-none-eabi-size -A build/firmware.elf
+arm-none-eabi-objdump -h build/firmware.elf
+arm-none-eabi-readelf -h build/firmware.elf
+```
+
+- **ELF** 保留段布局、符号及可用的调试信息。排查启动和断点问题时，优先保留与烧录版本配套的 ELF 和 MAP。
+- **HEX** 是带地址的文本记录，适合描述多段地址范围。
+- **BIN** 是按加载地址展开的原始字节。烧录器需要另行知道起始地址。若 BIN 异常大，先看 `objdump -h` 列出的加载地址之间是否有大段空洞。
+
+`-ffunction-sections -fdata-sections` 让编译器把函数和数据细分到独立节，`-Wl,--gc-sections` 将清理未引用节的选项传给链接器。有些表只由硬件或启动流程使用，普通代码未必会引用。例如向量表的输入节名确实为 `.isr_vector` 时，链接脚本通常应在合适的输出节内写 `KEEP(*(.isr_vector))`。
+
+### 三个容易漏掉的检查
+
+| 现象 | 先查哪里 |
+| --- | --- |
+| `missing separator` | Makefile 命令缩进是否被编辑器替换成空格 |
+| `undefined reference to SystemInit` | 启动文件要求的符号是否由当前 SDK 提供，定义它的目标文件是否参加链接 |
+| 链接成功却上电无反应 | 对照 MAP、芯片启动配置和烧录地址，查向量表位置、初始栈指针、复位入口及 Flash/RAM 范围 |
+
+最后别只盯着 BIN 大小。常见 MCU 布局中，已初始化的 `.data` 既要有 Flash 中的初值，也要占用运行时 RAM。`.bss` 通常只占 RAM。堆、任务栈和保留区还要按链接脚本与实测峰值另算。
+
+## 官方资料
+
+- [GCC 编译步骤](https://gcc.gnu.org/onlinedocs/gcc/Overall-Options.html)、[Arm 目标选项](https://gcc.gnu.org/onlinedocs/gcc/ARM-Options.html)、[预处理和依赖文件](https://gcc.gnu.org/onlinedocs/gcc/Preprocessor-Options.html)与[链接选项](https://gcc.gnu.org/onlinedocs/gcc/Link-Options.html)
+- [GNU Make 手册](https://www.gnu.org/software/make/manual/)、[Arm 工具链的 newlib-nano 说明](https://github.com/ARM-software/toolchain-gnu-bare-metal/blob/master/readme.txt)
+- [链接脚本 KEEP](https://sourceware.org/binutils/docs/ld/Input-Section-Keep.html)、[objcopy 输出格式](https://sourceware.org/binutils/docs/binutils/objcopy.html)和[readelf 属性检查](https://sourceware.org/binutils/docs/binutils/readelf.html)

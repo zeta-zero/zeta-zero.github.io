@@ -1,129 +1,107 @@
 <script setup>
-import { ref } from 'vue'
-import SkillCard from '../shared/SkillCard.vue'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { skillCategories } from '../../data/islandData.js'
+import SectionTitle from '../profile/SectionTitle.vue'
+import SkillCard from '../shared/SkillCard.vue'
 
-const flippedCard = ref(null)
+const route = useRoute()
+const router = useRouter()
+const selected = computed(() => skillCategories.find(group => group.id === route.query.category) || skillCategories[0])
 
-function onFlip(id) {
-  flippedCard.value = flippedCard.value === id ? null : id
+function choose(category) {
+  router.replace({ query: { ...route.query, category } })
 }
 
+const icons = {
+  embedded: 'M6 6h12v12H6zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M10 10h4v4h-4Z',
+  ble_rtos: 'M5 17 17 7l-5-5v20l5-5L5 7',
+  desktop: 'M3 4h18v13H3zM12 17v4m-4 0h8M3 13h18',
+  web: 'M8 7l-5 5 5 5m8-10 5 5-5 5m-2-13-4 16',
+  scripting: 'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
+  hardware: 'M3 3h18v18H3zM7 3v6h6m4 12v-6h-6M3 15h3m12-6h3',
+}
 </script>
 
 <template>
-  <div class="workshop-view">
-    <h1 class="view-title"><img src="/assets/icons/workshop-gear.svg" width="36" height="36" alt="" />工坊</h1>
-    <p class="view-sub">DIY 配方卡片——这些都是我能「制作」的东西</p>
-
-    <!-- Decorative gears -->
-    <div class="gear-decoration">
-      <svg
-        viewBox="0 0 80 80"
-        class="gear gear-1"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M40 8 L44 16 L52 14 L50 22 L58 26 L53 32 L60 38 L52 40 L50 48 L57 54 L50 58 L46 52 L38 54 L36 62 L28 60 L28 52 L20 54 L16 60 L10 54 L16 48 L12 42 L20 38 L22 32 L14 28 L20 22 L28 24 L36 18 L34 10 L40 8Z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-          stroke-linejoin="round"
-        />
-        <circle cx="40" cy="38" r="8" fill="none" stroke="currentColor" stroke-width="2.5" />
-      </svg>
-      <svg
-        viewBox="0 0 60 60"
-        class="gear gear-2"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M30 6 L33 12 L39 10.5 L37.5 16.5 L43.5 19.5 L39 24 L45 28.5 L39 30 L37.5 36 L43.5 40.5 L37.5 43.5 L34.5 39 L33 45 L27 43.5 L27 37.5 L21 39 L18 45 L12 40.5 L16.5 36 L12 31.5 L18 30 L19.5 24 L13.5 19.5 L19.5 16.5 L22.5 21 L24 15 L30 6Z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linejoin="round"
-        />
-        <circle cx="30" cy="28.5" r="6" fill="none" stroke="currentColor" stroke-width="2" />
-      </svg>
+  <section class="wrap page">
+    <SectionTitle title="技能工坊" note="挑一个方向，看看我用过哪些工具、做过哪些尝试。"
+      post="others/SkillTree" link="阅读技能树原文" />
+    <div class="bench">
+      <div class="categories" role="group" aria-label="切换技能方向">
+        <button v-for="group in skillCategories" :key="group.id" type="button"
+          :aria-pressed="selected.id === group.id" aria-controls="skill-panel" @click="choose(group.id)">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path :d="icons[group.id]" />
+          </svg>
+          {{ group.title }}
+          <span>{{ group.skills.length }}</span>
+        </button>
+      </div>
+      <SkillCard id="skill-panel" :category="selected" />
     </div>
-
-    <!-- Skill card grid -->
-    <div class="skill-grid">
-      <SkillCard
-        v-for="cat in skillCategories"
-        :key="cat.id"
-        :category="cat"
-        :flipped="flippedCard === cat.id"
-        @flip="onFlip(cat.id)"
-      />
-    </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.workshop-view {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: var(--space-lg);
-  position: relative;
-  animation: fade-in-up 0.6s ease;
+.bench {
+  display: grid;
+  grid-template-columns: minmax(240px, 25%) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 36px);
+  align-items: start;
 }
-
-.view-title {
-  font-size: 2rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--c-text-heading);
-  margin-bottom: var(--space-xs);
+.categories {
+  display: grid;
+  gap: 7px;
+  background: #fff;
+  border: 1px solid #e3eae6;
+  padding: 12px;
+  border-radius: 26px;
+  box-shadow: 0 5px 0 #28465c08, 0 12px 32px #274d6208;
+}
+.categories button {
+  min-height: 59px;
+  padding: 0 17px;
+  font: 750 1rem/1.4 var(--display);
+  border-radius: 17px;
+  border: 0;
+  cursor: pointer;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 12px;
+  background: transparent;
+  color: var(--ink);
+  transition: background-color .16s ease;
 }
-
-.view-title img {
-  display: block;
+.categories svg {
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
+  fill: none;
+  stroke: #087f86;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-.view-sub {
-  color: var(--c-text-muted);
-  font-size: 1rem;
-  margin-bottom: var(--space-lg);
+.categories span {
+  margin-left: auto;
+  font-size: .86rem;
+  color: #496271;
 }
-
-/* Decorative gears */
-.gear-decoration {
-  position: absolute;
-  top: 10px;
-  right: 20px;
-  pointer-events: none;
-  opacity: 0.3;
-  color: var(--c-text-muted);
+.categories [aria-pressed=true] { background-color: var(--sun); }
+.categories [aria-pressed=true] svg { stroke: currentColor; }
+@media (hover:hover) and (pointer:fine) {
+  .categories [aria-pressed=false]:hover { background-color: #e8f8f5; }
 }
-
-.gear {
-  width: 80px;
-  height: 80px;
+@media (max-width: 850px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .categories { grid-template-columns: repeat(3, minmax(0,1fr)); padding: 8px; }
+  .categories button { min-height: 48px; justify-content: center; padding-inline: 5px; font-size: .92rem; gap: 7px; }
+  .categories span { display: none; }
 }
-
-.gear-1 {
-  animation: spin-slow 60s linear infinite;
-}
-
-.gear-2 {
-  position: absolute;
-  top: 10px;
-  right: 55px;
-  width: 60px;
-  height: 60px;
-  animation: spin-slow 45s linear infinite reverse;
-}
-
-/* Skill grid */
-.skill-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--space-md);
+@media (max-width: 575px) {
+  .categories { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 3px; border-radius: 21px; }
+  .categories button { min-height: 41px; font-size: .85rem; border-radius: 13px; }
+  .categories svg { width: 18px; height: 18px; }
 }
 </style>

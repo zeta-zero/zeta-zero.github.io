@@ -1,302 +1,150 @@
+同一组输出 `[2, 3]`，送进分类模型和 DQN，含义完全不同。分类器可以把它当作两个类别的打分，DQN 则把它当作两个动作各自的未来回报估计。后者甚至可以全是负数。
 
-#### 损失函数
-**tf.keras.losses**
-1. 回归问题的损失函数
-- MeanSquaredError（均方误差）
-- MeanAbsoluteError（均绝对误差）
-- MeanAbsolutePercentageError（均绝对百分比误差）
-- Huber （胡贝尔损失）  
-  结合了均方误差和均绝对误差
-- LogCosh（对数余弦误差）  
-  它在回归问题中表现良好，尤其是对极端误差不敏感。
-2. 分类问题的损失函数
-- CategoricalCrossentropy（类别交叉熵）  
-  用于多类别分类任务。假设目标是一个独热编码（one-hot encoded）的标签。
-- SparseCategoricalCrossentropy（稀疏类别交叉熵）  
-  与 CategoricalCrossentropy 类似，但输入标签是整数编码（而不是独热编码）
-- BinaryCrossentropy（二元交叉熵）  
-  用于二分类任务，计算两个类别之间的交叉熵损失。
-- KLDivergence（KL 散度）
-  计算预测分布与真实分布之间的 Kullback-Leibler 散度，它量化了两个概率分布之间的差异。
-3. 其他损失函数
-- CosineSimilarity（余弦相似度损失）  
-  用于测量两个向量的相似度，通常在推荐系统、文本嵌入和图像相似度任务中使用。
-- Poisson（泊松损失）  
-  适用于处理具有 Poisson 分布的计数数据的回归任务。
-- CoseLoss（对数损失）  
-  适用于离散概率分布之间的损失，特别是在序列预测中。
+所以我调模型时会先拿三行数据，把标签、输出形状和损失算明白。要是这么小的一批都对不上，跑上一千轮也只会更难排查。
 
-#### 优化器
-**tf.keras.optimizers**
-1. SGD (Stochastic Gradient Descent)  
-- 标准的随机梯度下降优化器
-- 适用于简单任务，容易理解，计算开销较低
-- learning_rate：学习率
-- momentum：动量，用于加速SGD在相关方向上的收敛
-- nesterov：是否使用Nesterov动量加速
-2. Adam (Adaptive Moment Estimation)
-- 一种广泛使用的优化算法，结合了RMSProp和动量的优点，能够适应学习率的变化
-- 非常适用于复杂的神经网络，并且能够自适应调整每个参数的学习率
-- learning_rate：学习率
-- beta_1：一阶矩估计的衰减率（默认值0.9）
-- beta_2：二阶矩估计的衰减率（默认值0.999）
-- epsilon：避免除零错误的小常数
-3. RMSprop (Root Mean Square Propagation)
-- 用于处理非平稳目标的优化器，能够动态调整每个参数的学习率，解决了Adagrad的学习率过快衰减的问题
-- 在递归神经网络（RNN）训练中尤其有效
-- learning_rate：学习率。
-- rho：梯度平方的衰减率（默认值0.9）
-- epsilon：防止除零错误的小常数
-4. Adagrad (Adaptive Gradient Algorithm)
-- 每个参数有不同的学习率，且学习率随着时间逐渐衰减
-- 适用于稀疏梯度问题，如自然语言处理和推荐系统
-- learning_rate：初始学习率
-- epsilon：防止除零错误的小常数
-5. Adadelta
-- 是Adagrad的改进版，通过限制累计梯度的衰减，使学习率不会单调下降
-- 适用于需要较高计算效率的任务
-- learning_rate：初始学习率。
-- rho：梯度衰减的指数（默认值0.95）
-- epsilon：防止除零错误的小常数
-6. Ftrl (Follow The Regularized Leader)
-- 适用于稀疏数据和在线学习
-- learning_rate：学习率
-- learning_rate_power：学习率的幂
-- initial_accumulator_value：累加器的初始值
-- l1_regularization_strength：L1正则化强度
-- l2_regularization_strength：L2正则化强度
-7. Nadam (Nesterov-accelerated Adaptive Moment Estimation)
-- 结合了Adam和Nesterov加速的优点
-- 通常比Adam有更好的效果，尤其是在复杂模型训练时
-- learning_rate：学习率
-- beta_1：一阶矩估计的衰减率（默认值0.9）
-- beta_2：二阶矩估计的衰减率（默认值0.999）
-- epsilon：防止除零错误的小常数
-8. L-BFGS (Limited-memory Broyden–Fletcher–Goldfarb–Shanno)
-- 一个二阶优化器，适用于小规模的优化任务，计算开销较大
-- 较少使用，但在一些小规模高精度的任务中可能有效
--learning_rate：学习率
+## 先把 .NET 环境和执行模式分开
 
+TensorFlow.NET 提供 C# 绑定，运行时还需要本机的 TensorFlow 原生库。使用 Keras 高层接口的项目要另核对 TensorFlow.Keras 包。Python 文档可以帮助理解参数，但 C# 的类名、重载和可用功能请以所装的版本为准。
 
-#### 机器学习常用编码方式
-1. 标签编码（Label Encoding）：标签编码将每个类别映射到整数值，从0开始递增。这种方法对于具有有序关系的类别特征很有用，但它不适用于没有明显顺序的类别。
-2. 序号编码（Ordinal Encoding）：在机器学习中，序号编码（Ordinal Encoding）是一种将离散特征的各个类别映射为整数序号的方法。序号编码适用于有序特征，其中类别之间存在一定的顺序关系，但没有明确的意义。
-3. 独热编码（One-Hot Encoding）：这是最常用的方法之一，它将每个离散属性的每个类别创建一个新的二进制特征。对于每个样本，只有一个二进制特征为1，表示它属于对应的类别，其他特征为0。这种方法适用于具有有限数量的类别。
-4. 频数编码（Count Encoding）：频数编码将每个类别替换为该类别在数据集中的频数或出现次数。这种编码方法可以提供关于类别的频率信息，但可能引入一定的信息泄漏。
-5. 目标编码（Target Encoding）：目标编码将离散属性的每个类别编码为其在目标变量上的平均值或其他统计信息。目标编码能够捕获类别与目标变量之间的关联性，但需要注意信息泄漏和过拟合的问题。
+本文的计算示例在 Windows x64、.NET 10、TensorFlow.NET 0.150.0 和 SciSharp.TensorFlow.Redist 2.16.0 的 CPU 环境验证过。该组合仅说明下文的自测可以运行，其他项目应按 [SciSharp 的版本说明](https://github.com/SciSharp/TensorFlow.NET) 选型。
 
-### 问题系列
-
-#### 问题1 - RuntimeError: tf.placeholder() is not compatible with eager execution
-
-使用以下函数可避免使用 “tf.placeholder(...)”时，触发错误
-
-```C#
-  tf.compat.v1.disable_eager_execution();
+```bash
+dotnet new console -n Bellman -f net10.0
+cd Bellman
+dotnet add package TensorFlow.NET --version 0.150.0
+dotnet add package SciSharp.TensorFlow.Redist --version 2.16.0
 ```
 
-DQN（Deep Q-Network）是一种结合了Q学习和深度学习的强化学习算法，用于解决大规模、复杂状态空间的强化学习问题。其基本思想是用深度神经网络（DNN）来逼近Q值函数，从而实现高效的策略学习。
+### 遇到 placeholder 和 eager execution 冲突
 
-### DQN的原理
+旧代码可能报 `RuntimeError: tf.placeholder() is not compatible with eager execution`。这是把依赖计算图和会话的占位符带进了即时执行模式。
 
-1. **Q学习回顾**：
-   - Q学习是一种强化学习算法，目标是学习一个Q值函数，表示在给定状态下，采取某个动作的预期回报（即长期奖励）。
-   - 具体来说，Q值函数是根据贝尔曼方程更新的：  
-     \[
-     Q(s, a) = r + \gamma \max_{a'} Q(s', a')
-     \]
-     其中，\(s\) 是当前状态，\(a\) 是当前动作，\(r\) 是即时奖励，\(\gamma\) 是折扣因子，\(s'\) 是下一个状态。
+- 新示例在启动时启用即时执行，直接传张量，去掉占位符和 `feed_dict`。
+- 维护旧图模式程序时，先确认当前绑定提供兼容入口。若采用 `tf.compat.v1.disable_eager_execution()`，应在创建任何张量和图之前调用，再沿用会话执行的写法。两种模式的示例分进程运行更容易排错。
+- 若程序连第一个常量都创建不了，先确认原生库、进程架构及相关运行库。此时换损失函数没有帮助。
 
-2. **使用深度神经网络**：
-   - 在DQN中，Q值函数的估计不再是一个简单的表格，而是通过神经网络来逼近。假设我们使用一个神经网络 \(Q(s, a, \theta)\) 来表示Q值函数，其中\(\theta\)是神经网络的参数。
+参考 [TensorFlow 关于 placeholder 的迁移说明](https://www.tensorflow.org/api_docs/python/tf/compat/v1/placeholder)。
 
-3. **目标网络与训练**：
-   - DQN使用了目标网络（Target Network）来稳定训练过程。目标网络是Q网络的一个延迟副本，每隔一定步数才更新一次。训练时，目标网络用于计算目标Q值，Q网络用于估计Q值。
-   - 训练过程采用经验回放（Experience Replay）技术，将智能体与环境的交互记录在一个回放池中。每次从池中随机抽取一批样本来训练网络，以减少数据间的相关性。
+## 损失函数从标签形状选起
 
-4. **优化**：
-   - 通过最小化以下损失函数来训练Q网络：
-     \[
-     L(\theta) = \mathbb{E}_{(s, a, r, s') \sim \mathcal{D}}\left[(r + \gamma \max_{a'} Q(s', a', \theta^-) - Q(s, a, \theta))^2\right]
-     \]
-     其中，\(\theta^-\)是目标网络的参数，\(\mathcal{D}\)是经验回放池。
+约定 B 为批量大小，C 为类别数。表里列的是 Keras 通用名称。
 
-### 基于TensorFlow.NET实现DQN
+| 任务 | 一条标签长什么样 | 预测形状 | 常用损失 |
+|---|---|---|---|
+| 回归温度 | 23.5 | [B, 1] | MSE、MAE 或 Huber |
+| 判断一个按键是否按下 | 0 或 1 | [B, 1] | BinaryCrossentropy |
+| 三选一，标签是整数 | 2 | [B, 3] | SparseCategoricalCrossentropy |
+| 三选一，标签是独热向量 | [0, 0, 1] | [B, 3] | CategoricalCrossentropy |
+| 多个故障可同时发生 | [1, 0, 1] | [B, 3] | 每类分别计算二元交叉熵 |
 
-在TensorFlow.NET中实现DQN，可以分为以下几步：
+原始分数通常配合 `from_logits=true`。若模型已输出归一化概率，则使用对应的概率模式。二选一任务若输出两个互斥类别的分数，也可以按两类分类处理，关键是标签、输出层和损失三者匹配。参见 [Keras 概率损失函数](https://keras.io/api/losses/probabilistic_losses/)。
 
-1. **创建Q网络模型**：定义一个神经网络来估计Q值。
-2. **经验回放**：创建一个经验回放池来存储智能体的交互数据。
-3. **目标网络更新**：定期将Q网络的参数复制到目标网络。
-4. **训练过程**：从经验回放池中抽取批次数据，计算损失并更新Q网络。
+### 还有哪些选择
 
-以下是一个简化版的代码示例（假设你已经安装并配置好了TensorFlow.NET）。
+- MSE 放大大误差的影响，MAE 对离群点更温和。Huber 在小误差处用二次项，超过阈值后线性增长。LogCosh 也会减轻大误差的影响。
+- MAPE 以目标值的量级作分母，遇到接近零的目标时容易出现难解释的大数。速度过零时，可以直接看 MAE 的物理单位。
+- Poisson 适合建模计数，预测均值要为正。KL 散度用于比较分布，输入要满足对应的概率约束。余弦相似度关注向量方向，注意库将相似度转换成损失时的符号。
+
+### 编码和数据泄漏
+
+按键类型、本地语言等无自然次序的输入可用独热编码或嵌入向量。低、中、高这样的有序特征可以使用序号，但相邻两档未必等距。分类标签用整数编号，只是给损失函数一个索引。
+
+做频数编码时只在训练集统计。目标编码需要更小心，训练样本使用折外统计，验证集和测试集只能使用训练数据拟合出的映射。对于同一台设备连续上报的数据，还要按设备或时间拆分，防止相邻帧分别跑进训练集和验证集。
+
+## 优化器该看哪个参数
+
+| 优化器 | 优先记录 | 对照实验 |
+|---|---|---|
+| SGD | 学习率、动量、Nesterov 开关 | 固定批量大小，比较有无动量 |
+| Adam、Nadam | 学习率、β₁、β₂、ε | 先保留默认矩估计参数，单独改学习率 |
+| RMSprop | 学习率、ρ、ε | 观察梯度幅度变化后的稳定性 |
+| Adagrad、Adadelta | 累积量或衰减率 | 观察后期更新是否过小 |
+| FTRL | 学习率与 L1、L2 强度 | 用在高维稀疏特征时同时看非零权重数 |
+
+L-BFGS 属于拟牛顿方法，需要目标函数和梯度接口。不要假定它与 [Keras 标准优化器](https://keras.io/api/optimizers/) 具有相同入口。每轮对比固定数据切分、随机种子和评价指标，否则很难判断差异来自哪里。
+
+## DQN 的训练目标怎么得到
+
+假设有四维状态、两个离散动作。在线网络以 `[B, 4]` 为输入，最后一层用两个线性输出，得到 `[B, 2]` 的 Q 值。对每条经验，只用当时选择的动作对应的那个预测值计算损失。
+
+```text
+预测值     q = Q_online(s, a)
+下一步     v = max_a' Q_target(s', a')
+训练目标   y = r + γ × mask × v
+损失       loss = mean(Huber(y − q))
+```
+
+真正终止时 `mask=0`，否则为 1。对外部时间上限导致的截断，如果任务本身仍可继续且拿到了重置前的真实下一状态，仍可计算后续回报。环境要不要重置，与目标里要不要保留下一项，是两个判断。参见 [Gymnasium 的时间上限说明](https://gymnasium.farama.org/tutorials/gymnasium_basics/handling_time_limits/)。
+
+### 三条经验，一次验算
+
+取 γ = 0.9。下面的下一状态输出来自目标网络。
+
+| 样本 | 即时奖励 | 下一状态 Q 值 | 情况 | 目标 |
+|---|---|---|---|---|
+| A | 1 | [2, 3] | 继续 | 1 + 0.9 × 3 = 3.7 |
+| B | −1 | [4, 1] | 终止 | −1 |
+| C | 0 | [1, 2] | 外部截断，有真实下一帧 | 0.9 × 2 = 1.8 |
+
+把下面的代码放到项目的 `Program.cs` 中运行 `dotnet run`。它单独测试目标计算，暂时用固定的网络输出，方便判断究竟是哪一行算错了。
 
 ```csharp
 using System;
-using System.Linq;
-using Tensorflow;
-using Tensorflow.Keras;
-using Tensorflow.Keras.Layers;
-using Tensorflow.Keras.Models;
-using System.Collections.Generic;
+using static Tensorflow.Binding;
 
-class DQN
+tf.enable_eager_execution();
+var nextQ = tf.constant(new float[,] {
+    { 2f, 3f },
+    { 4f, 1f },
+    { 1f, 2f },
+});
+var reward = tf.constant(new float[] { 1f, -1f, 0f });
+var mask = tf.constant(new float[] { 1f, 0f, 1f });
+var best = tf.reduce_max(nextQ, axis: 1);
+var targets = tf.stop_gradient(reward + 0.9f * mask * best);
+float[] actual = targets.numpy().ToArray<float>();
+float[] expected = { 3.7f, -1f, 1.8f };
+
+for (int i = 0; i < expected.Length; i++)
 {
-    private int stateSize = 4; // 状态空间的维度（例如 CartPole）
-    private int actionSize = 2; // 动作空间的维度（例如 CartPole 有2个动作）
-    private float gamma = 0.99f; // 折扣因子
-    private float epsilon = 1.0f; // epsilon-贪心策略的初始值
-    private float epsilonDecay = 0.995f; // epsilon衰减率
-    private float minEpsilon = 0.01f; // epsilon的最小值
-    private float learningRate = 0.001f; // 学习率
-    private int batchSize = 32; // 每次训练的批次大小
-
-    private int memoryCapacity = 10000; // 经验回放池的最大容量
-    private List<Tuple<float[], int, float, float[], bool>> memory = new List<Tuple<float[], int, float, float[], bool>>(); // 经验回放池
-
-    private Func<Model> buildQNetwork;
-    private Func<Model> buildTargetQNetwork;
-    private Model qNetwork;
-    private Model targetQNetwork;
-
-    private TFSession session;
-
-    public DQN()
-    {
-        session = new TFSession();
-
-        buildQNetwork = () =>
-        {
-            var model = new Sequential();
-            model.add(new Dense(24, activation: "relu", input_shape: new Shape(stateSize)));
-            model.add(new Dense(24, activation: "relu"));
-            model.add(new Dense(actionSize, activation: "linear")); // 输出为动作空间大小
-            model.compile(optimizer: new AdamOptimizer(learningRate), loss: "mse");
-            return model;
-        };
-
-        buildTargetQNetwork = buildQNetwork;
-        
-        qNetwork = buildQNetwork();
-        targetQNetwork = buildTargetQNetwork();
-    }
-
-    // epsilon-贪心策略
-    public int GetAction(float[] state)
-    {
-        if (new Random().NextDouble() < epsilon)
-        {
-            // 随机选择一个动作
-            return new Random().Next(actionSize);
-        }
-        else
-        {
-            // 选择Q值最大的动作
-            var qValues = qNetwork.Predict(state);
-            return qValues.ArgMax(axis: -1).Data<int>()[0];
-        }
-    }
-
-    // 经验回放：存储经验
-    public void StoreExperience(float[] state, int action, float reward, float[] nextState, bool done)
-    {
-        if (memory.Count >= memoryCapacity)
-        {
-            memory.RemoveAt(0); // 如果回放池已满，移除最旧的经验
-        }
-        memory.Add(new Tuple<float[], int, float, float[], bool>(state, action, reward, nextState, done));
-    }
-
-    // 经验回放：从回放池中随机选择批次数据，进行训练
-    public void Train()
-    {
-        if (memory.Count < batchSize) return; // 如果经验不够，跳过训练
-
-        var batch = memory.OrderBy(x => new Random().Next()).Take(batchSize).ToList();
-        var states = batch.Select(x => x.Item1).ToArray();
-        var actions = batch.Select(x => x.Item2).ToArray();
-        var rewards = batch.Select(x => x.Item3).ToArray();
-        var nextStates = batch.Select(x => x.Item4).ToArray();
-        var dones = batch.Select(x => x.Item5).ToArray();
-
-        var qValues = qNetwork.Predict(states);
-        var targetQValues = targetQNetwork.Predict(nextStates);
-
-        foreach (var i in Enumerable.Range(0, batchSize))
-        {
-            if (dones[i])
-            {
-                qValues[i, actions[i]] = rewards[i]; // 如果done，直接用即时奖励
-            }
-            else
-            {
-                qValues[i, actions[i]] = rewards[i] + gamma * targetQValues[i].Max(); // 否则，使用折扣后的最大Q值
-            }
-        }
-
-        qNetwork.TrainOnBatch(states, qValues);
-    }
-
-    // 更新目标网络
-    public void UpdateTargetNetwork()
-    {
-        targetQNetwork.SetWeights(qNetwork.GetWeights());
-    }
-
-    // 训练过程中的主循环
-    public void TrainAgent(int episodes)
-    {
-        for (int episode = 0; episode < episodes; episode++)
-        {
-            var state = new float[stateSize]; // 初始状态
-            var done = false;
-            int step = 0;
-
-            while (!done)
-            {
-                int action = GetAction(state);
-                var nextState = new float[stateSize]; // 假设你能从环境中获取下一个状态
-                float reward = 0.0f; // 假设从环境中获取奖励
-                done = false; // 假设判断是否终止的条件
-
-                StoreExperience(state, action, reward, nextState, done);
-                Train();
-                state = nextState;
-
-                if (epsilon > minEpsilon)
-                    epsilon *= epsilonDecay; // epsilon逐渐减小
-
-                step++;
-            }
-
-            // 每100步更新目标网络
-            if (episode % 100 == 0)
-            {
-                UpdateTargetNetwork();
-                Console.WriteLine($"Episode {episode}/{episodes} completed.");
-            }
-        }
-    }
+    if (!float.IsFinite(actual[i]) ||
+        Math.Abs(actual[i] - expected[i]) > 1e-5f)
+        throw new Exception($"Unexpected target at {i}");
 }
-
-class Program
-{
-    static void Main(string[] args)
-    {
-        var dqn = new DQN();
-        dqn.TrainAgent(1000);
-    }
-}
+Console.WriteLine(string.Join(", ", actual));
 ```
 
-### 代码简要说明：
-- `DQN`类包含了神经网络模型的定义、经验回放池的管理以及训练过程。
-- `GetAction`方法实现了epsilon-贪心策略，用于在训练过程中选择动作。
-- `StoreExperience`方法将智能体与环境的交互数据存储到经验回放池。
-- `Train`方法从经验回放池中随机抽取一个批次数据，用于训练Q网络。
-- `UpdateTargetNetwork`方法定期更新目标网络，以提高训练稳定性。
-- `TrainAgent`方法实现了智能体的主训练循环。
+本次输出是 `3.6999998, -1, 1.8`。第一项是单精度浮点数的表示差异。测试同时检查有限性和允许误差，避免 NaN 绕过普通的大小比较。
 
-### 总结：
-DQN的核心思想是利用深度神经网络来逼近Q值函数，并
+### 接回训练循环
+
+把模型接口与环境接口隔开，先确定这个顺序。下方是伪代码，`step` 跨回合累计，`s_next` 是环境重置之前的观察值。
+
+```text
+初始化 online 和 target，并把 online 权重复制给 target
+建立容量有限的回放池，令 step = 0
+对每个回合：
+    s = 环境重置()
+    最多执行 maxSteps 步：
+        a = 以 ε 的概率随机选动作，否则取 online(s) 的最大值下标
+        s_next, reward, terminated, truncated = 环境执行(a)
+        回放池写入(s 的副本, a, reward, s_next 的副本, terminated)
+        step += 1
+        若样本已足够：
+            随机抽取一个批次
+            用 target 计算上节的 y，阻断目标分支的梯度
+            按样本的动作索引取出 online 的预测 q
+            计算损失并只更新 online 的参数
+            每隔固定的全局步数复制 online 权重给 target
+        ε = max(ε_min, ε × decay)
+        若 terminated 或 truncated，结束本回合
+        s = s_next
+```
+
+经验回放把时序上相邻的样本打散，目标网络让训练目标在一段时间内相对稳定。两个模型要各自持有权重，不能用对象赋值把它们指向同一个实例。完整算法见 [TensorFlow Agents 的 DQN 教程](https://www.tensorflow.org/agents/tutorials/0_intro_rl)。
+
+## 三个很容易漏掉的检查
+
+1. **损失形状意外变成 [B, B]**。一边是 [B, 1]，另一边是 [B]，广播后就可能得到两两组合。先把奖励、掩码、预测值和目标统一成 [B]。
+2. **训练卡在第一回合**。先记录每次环境返回的状态和终止标志。如果示例始终返回零状态、零奖励和 `false`，模型没有可学的信号。用步数上限阻止无限循环。
+3. **回放池里全是最后一帧**。有些环境反复复用同一个数组。入池时复制观察值，再检查第一帧是否会随下一步改变。

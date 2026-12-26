@@ -1,0 +1,34 @@
+{
+  "embedded": {
+    "title": "嵌入式",
+    "icon": "bi-cpu",
+    "paths": [
+      "src/blogs/z_rtos/",
+      "src/blogs/bluetooth/",
+      "src/blogs/piecemeal_techs/stm32Debug/",
+      "src/blogs/piecemeal_techs/LuaInMcu/",
+      "src/blogs/piecemeal_techs/NRF52Des/",
+      "src/blogs/piecemeal_techs/AC5ToAC6/",
+      "src/blogs/piecemeal_techs/BtnManager/"
+    ]
+  },
+  "tools": {
+    "title": "工具",
+    "icon": "bi-wrench",
+    "paths": [
+      "src/blogs/piecemeal_techs/GithubCommand/",
+      "src/blogs/piecemeal_techs/Net/",
+      "src/blogs/piecemeal_techs/Electronic/",
+      "src/blogs/piecemeal_techs/EDEcrypt/"
+    ]
+  },
+  "other": {
+    "title": "其他",
+    "icon": "bi-folder",
+    "paths": [
+      "src/blogs/others/",
+      "src/blogs/neural_network/",
+      "src/blogs/runtimeprogram/"
+    ]
+  }
+}

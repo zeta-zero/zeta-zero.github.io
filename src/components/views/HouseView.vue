@@ -1,166 +1,207 @@
 <script setup>
-import SpeechBubble from '../shared/SpeechBubble.vue'
-import { aboutData } from '../../data/islandData.js'
+import { ref, onUnmounted } from 'vue'
+import { aboutData, islandStats } from '../../data/islandData.js'
+import IslandPhoto from '../profile/IslandPhoto.vue'
+
+const interests = {
+  BLE: 'ble_rtos', FreeRTOS: 'ble_rtos', 'C#/WPF': 'desktop', 'Vue.js': 'web', 'PCB Design': 'hardware',
+}
+const sections = [
+  { label: '篇手记', value: islandStats.blogs, path: '/blog' },
+  { label: '个项目', value: islandStats.projects, path: '/projects' },
+  { label: '项技能', value: islandStats.skills, path: '/skills' },
+]
+const feedback = ref('')
+let noticeTimer
+async function copyEmail() {
+  try {
+    await navigator.clipboard.writeText(aboutData.email)
+    feedback.value = '邮箱已复制'
+  } catch {
+    feedback.value = '请长按或选中邮箱手动复制'
+  }
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => { feedback.value = '' }, 2800)
+}
+onUnmounted(() => clearTimeout(noticeTimer))
 </script>
 
 <template>
-  <div class="house-view">
-    <h1 class="view-title">
-      <img src="/assets/icons/icon-house-title.svg" class="title-icon" width="32" height="32" alt="" />
-      我的小屋
-    </h1>
-    <p class="view-sub">一位嵌入式岛民的温馨小窝</p>
-
-    <!-- Section 1: About -->
-    <div class="about-section card">
-      <h2 class="section-heading">
-        <img src="/assets/icons/icon-house-person.svg" class="section-icon" width="20" height="20" alt="" />
-        关于这位岛民
-      </h2>
-      <p class="about-desc">{{ aboutData.description }}</p>
-      <div class="skills-tags">
-        <span v-for="tag in aboutData.skillsTags" :key="tag" class="tag-pill">{{ tag }}</span>
+  <section class="page wrap house" aria-label="关于我">
+    <div class="portrait">
+      <IslandPhoto />
+      <nav class="numbers" aria-label="浏览小岛">
+        <RouterLink v-for="section in sections" :key="section.path" :to="section.path">
+          <strong>{{ section.value }}</strong> {{ section.label }}
+        </RouterLink>
+      </nav>
+    </div>
+    <div class="bio">
+      <h1 class="page-title">你好，我是 <span>Zeta<svg viewBox="0 0 130 18" aria-hidden="true">
+        <path d="M3 15Q45-7 127 8L64 12l38 3" stroke="#ffcc39" fill="#ffcc39"
+          stroke-linejoin="round" stroke-width="5" stroke-linecap="round" />
+      </svg></span></h1>
+      <p>{{ aboutData.description }}</p>
+      <blockquote>{{ aboutData.quote }}</blockquote>
+      <p>{{ aboutData.selfIntro }}</p>
+      <nav class="tags" aria-label="查看相关技能">
+        <RouterLink v-for="tag in aboutData.skillsTags" :key="tag"
+          :to="{ path: '/skills', query: { category: interests[tag] || 'embedded' } }">
+          {{ tag }}
+        </RouterLink>
+      </nav>
+      <div class="contact">
+        <a :href="'mailto:' + aboutData.email">
+          <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3"/>
+            <path d="m3 6 9 7 9-7" />
+          </svg>
+          {{ aboutData.email }}
+        </a>
+        <button type="button" aria-label="复制邮箱地址" title="复制邮箱地址" @click="copyEmail">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="8" y="8" width="13" height="13" rx="3"/>
+            <path d="M4 16Q2 16 2 13V5q0-3 3-3h8q3 0 3 2" />
+          </svg>
+        </button>
+        <span role="status">{{ feedback }}</span>
       </div>
-      <p class="about-quote">{{ aboutData.quote }}</p>
     </div>
-
-    <!-- Section 2: Photo -->
-    <div class="about-section card">
-      <h2 class="section-heading">
-        <img src="/assets/icons/icon-house-photo.svg" class="section-icon" width="20" height="20" alt="" />
-        岛民照片
-      </h2>
-      <div class="photo-frame">
-        <img src="/src/assets/imgs/profilephoto.png" alt="岛民照片" />
-      </div>
-    </div>
-
-    <!-- Section 3: Self-intro -->
-    <div class="about-section card">
-      <h2 class="section-heading">
-        <img src="/assets/icons/icon-house-doc.svg" class="section-icon" width="20" height="20" alt="" />
-        岛民自述
-      </h2>
-      <p class="about-desc">{{ aboutData.selfIntro }}</p>
-      <p class="email-line">
-        <img src="/assets/icons/icon-house-email.svg" class="email-icon" width="16" height="16" alt="" />
-        {{ aboutData.email }}
-      </p>
-    </div>
-
-    <SpeechBubble
-      speaker="岛民"
-      text="哩哈～欢迎来我家做客！虽然有点乱，但每个角落都有故事。"
-      class="house-bubble"
-    />
-  </div>
+  </section>
 </template>
 
 <style scoped>
-/* ---------- Layout ---------- */
-.house-view {
-  max-width: 650px;
-  margin: 0 auto;
-  padding: var(--space-lg);
-  animation: fade-in-up 0.6s ease both;
+.house {
+  display: grid;
+  grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr);
+  gap: clamp(42px,6vw,84px);
+  align-items: center;
+  color: var(--ink);
+}
+.numbers {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 44px;
+}
+.house a { color: inherit; text-decoration: none; }
+.numbers a {
+  display: inline-flex;
   flex-direction: column;
-  gap: var(--space-md);
-}
-
-.view-title {
-  font-size: 2rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--c-text-heading);
-  display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-xs);
+  padding-inline: clamp(18px,2vw,32px);
+  line-height: 1.35;
+  gap: 6px;
+  font-size: .88rem;
+  font-weight: 650;
+  color: var(--muted);
 }
-
-.title-icon {
-  flex-shrink: 0;
+.numbers a + a { border-left: 1px dashed #cad9d8; }
+.numbers strong {
+  color: #07777d;
+  font: 900 1.8rem/1 var(--display);
 }
-
-.view-sub {
-  font-size: 1rem;
-  color: var(--c-text-muted);
+h1.page-title {
+  display: block;
+  font-size: clamp(2.25rem,4.25vw,3.85rem);
+  margin: 0 0 28px;
 }
-
-.about-section {
-  padding: var(--space-lg);
+h1 span {
+  display: inline-block;
+  position: relative;
+  color: #087f85;
 }
-
-.section-heading {
-  font-size: 1.15rem;
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--c-text-heading);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-bottom: 12px;
+h1 svg {
+  position: absolute;
+  left: 0;
+  width: 105%;
+  bottom: -.1em;
 }
-
-.section-icon {
-  flex-shrink: 0;
+.bio p {
+  font-size: clamp(1rem,1.23vw,1.09rem);
+  line-height: 1.98;
+  color: #3c5a6d;
 }
-
-.about-desc {
-  margin-bottom: var(--space-sm);
+blockquote {
+  margin: 19px 0;
+  padding: 14px 16px;
+  background: #fff3ca;
+  border-left: 4px solid var(--sun);
+  border-radius: 0 14px 14px 0;
+  color: #784f1c;
+  font-weight: 650;
   line-height: 1.7;
-  color: var(--c-text-body);
 }
-
-/* Skills tags */
-.skills-tags {
+.tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: var(--space-sm);
+  margin: 21px 0 26px;
+  gap: 8px;
 }
-
-/* Quote */
-.about-quote {
-  font-style: italic;
-  color: var(--c-accent-mint);
-  margin-top: var(--space-xs);
-  font-size: 0.95rem;
+.tags a {
+  padding: 7px 12px;
+  font: 750 .87rem/1.35 var(--display);
+  color: #116d77;
+  background: #dff4f1;
+  border-radius: 12px;
+  transition: background-color .18s ease;
 }
-
-/* Photo frame */
-.photo-frame {
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  overflow: hidden;
-  margin: 0 auto;
-  border: 8px solid var(--c-border-card);
-  box-shadow: 0 4px 0 0 rgba(189, 174, 160, 0.3);
-}
-
-.photo-frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* Email */
-.email-line {
+.contact {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: var(--c-accent-mint);
-  font-weight: 600;
+  gap: 10px;
 }
-
-.email-icon {
-  flex-shrink: 0;
+.contact a,
+.contact button {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  min-height: 48px;
+  background: var(--sun);
+  border-radius: 28px;
+  padding-inline: 20px;
+  font: 800 1rem/1.4 var(--display);
+  transition: background-color .16s ease;
 }
-
-/* Speech bubble at bottom */
-.house-bubble {
-  margin-top: var(--space-sm);
+.contact svg {
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.contact button {
+  width: 48px;
+  cursor: pointer;
+  padding: 0;
+  border: 1px solid #d7e5e7;
+  background: white;
+}
+.contact span {
+  position: absolute;
+  left: 8px;
+  top: calc(100% + 7px);
+  font-size: .85rem;
+  color: #14686e;
+}
+@media (hover:hover) and (pointer:fine) {
+  .numbers a:hover, .numbers a:hover strong { color: var(--ink); }
+  .contact a:hover { background: #ffbe26; }
+  .tags a:hover, .contact button:hover { background-color: #c2efea; }
+}
+@media (max-width: 820px) {
+  .house { grid-template-columns: minmax(0,1fr); gap: 32px; }
+  .numbers { margin-top: 34px; }
+  .numbers strong { font-size: 1.52rem; }
+  h1.page-title { margin-bottom: 22px; font-size: clamp(2rem,8vw,2.5rem); }
+  .bio { margin-bottom: 20px; }
+}
+@media (max-width: 390px) {
+  .contact a { font-size: .89rem; padding-inline: 13px; gap: 7px; }
+  .numbers a { padding-inline: 14px; }
 }
 </style>

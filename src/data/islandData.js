@@ -38,6 +38,7 @@ export const blogArticles = Object.entries(blogModules).map(([path, mod]) => {
     slug: `${seriesDir}/${blogDir}`,
     title: data.title,
     series: data.series,
+    modtime: data.modtime?.slice(0, 10),
   }
 })
 
@@ -130,7 +131,7 @@ export const projects = Object.freeze([
     description: '自定义的轻量级通信协议，用于 MCU 间、MCU 与 PC/手机间的数据传输。支持分包、校验、重传。',
     tags: ['C', 'Protocol', 'UART', 'BLE', 'USB'] },
   { id: 'web', title: '个人网站（本站）', icon: 'web',
-    description: '就是你正在浏览的这个岛！Vue 3 + Vite 构建，纯 SVG 和 CSS 动画，没有用任何贴图。从零开始设计动物森友会主题。',
+    description: '就是你正在浏览的这座小岛！用 Vue 3 和 Vite 搭起页面，给海岛插画配上 SVG 和 CSS 动画。试试点亮首页的灯塔，或者去沙滩捡一枚贝壳。',
     tags: ['Vue.js', 'Vite', 'SVG', 'CSS Animations'] },
 ]);
 

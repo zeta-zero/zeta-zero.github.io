@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sand" x1=".4" y1="0" x2=".65" y2="1">
+      <stop stop-color="#ffd384"/>
+      <stop offset=".69" stop-color="#fff0b9"/>
+      <stop offset="1" stop-color="#ffe29d"/>
+    </linearGradient>
+    <pattern id="dots" width="98" height="81" patternUnits="userSpaceOnUse">
+      <path d="M24 12h3M42 52h4M80 72h3M69 9h1M67 35h1M4 44h.5" stroke="#e7af53" stroke-width="2.6" stroke-linecap="round" opacity=".45"/>
+      <path d="M16 38h1M63 62h4M34 18h2M87 29h4M40 71h1M12 79h4M58 15h1" stroke="#fffce6" stroke-width="3.5" stroke-linecap="round"/>
+    </pattern>
+    <g id="stone">
+      <path fill="#e8ac5d" d="M-8 1q9-9 21-2q4 4-3 5Q-9 7-8 1"/>
+      <path fill="#fff8d5" d="M-9-1q4-10 15-6q9 5 3 7Q-12 6-9-1"/>
+      <path d="M-2-5h3" stroke="#f3d994" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="track" fill="none" stroke="#d79141" stroke-linecap="round" stroke-width="4">
+      <path d="M-8 1L0-3L7 1M0-3V-10M6 20L14 16L21 20M14 16V9"/>
+    </g>
+  </defs>
+  <path fill="url(#sand)" d="M0 0h800v440H0Z"/>
+  <path fill="#ffdc83" d="M0 0H800V201Q725 214 685 188T543 189Q481 211 397 169T223 178Q153 199 86 170T0 180" opacity=".64"/>
+  <path fill="url(#dots)" d="M0 0h800v440H0Z"/>
+  <g fill="none" stroke="#fff9dd" stroke-width="7" stroke-linecap="round" opacity=".8">
+    <path d="M-9 285Q53 304 128 282M302 259Q334 246 376 251M435 398Q461 385 519 391M722 309Q772 296 810 299"/>
+    <path d="M196 398Q239 383 282 391M307 390L327 388M596 287Q619 292 639 287" stroke-width="4"/>
+  </g>
+  <use href="#stone" transform="translate(58 223) scale(.9)"/>
+  <use href="#stone" transform="translate(83 219) scale(.6)"/>
+  <use href="#stone" transform="translate(306 358) rotate(18) scale(.7)"/>
+  <use href="#stone" transform="translate(150 292) scale(.55)"/>
+  <use href="#stone" transform="translate(505 225) rotate(-16)"/>
+  <use href="#stone" transform="translate(525 228) rotate(14) scale(.55)"/>
+  <use href="#stone" transform="translate(646 404) scale(.8)"/>
+  <use href="#stone" transform="translate(630 408) scale(.55)"/>
+  <use href="#stone" transform="translate(749 243) scale(.7)"/>
+  <g opacity=".42">
+    <use href="#track" transform="translate(278 243) rotate(30)"/>
+    <use href="#track" transform="translate(297 206) rotate(20)"/>
+    <use href="#track" transform="translate(312 166) rotate(12)"/>
+    <use href="#track" transform="translate(313 124) rotate(-6)"/>
+  </g>
+</svg>

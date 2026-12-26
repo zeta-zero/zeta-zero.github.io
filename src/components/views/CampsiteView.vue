@@ -1,178 +1,78 @@
 <script setup>
-import ProjectTent from '../shared/ProjectTent.vue'
+import { computed, ref } from 'vue'
 import { projects } from '../../data/islandData.js'
+import SectionTitle from '../profile/SectionTitle.vue'
+import ProjectTent from '../shared/ProjectTent.vue'
+
+const groups = [
+  { name: '全部', ids: null },
+  { name: '嵌入式', ids: ['rtos', 'ota', 'btn', 'eeprom', 'protocol'] },
+  { name: '通信', ids: ['ota', 'protocol'] },
+  { name: '组件库', ids: ['btn', 'eeprom'] },
+  { name: 'Web', ids: ['web'] },
+]
+const current = ref(groups[0].name)
+const visibleProjects = computed(() => {
+  const { ids } = groups.find(group => group.name === current.value)
+  return ids ? projects.filter(project => ids.includes(project.id)) : projects
+})
 </script>
 
 <template>
-  <div class="campsite-view">
-    <!-- Title with tent SVG icon -->
-    <h1 class="view-title">
-      <img src="/assets/icons/icon-campsite-tent.svg" class="title-icon" width="32" height="32" alt="" />
-      露营地
-    </h1>
-    <p class="view-sub">围着营火，看看岛民都做过哪些项目</p>
-
-    <!-- Campfire SVG -->
-    <div class="campfire-container">
-      <svg
-        viewBox="0 0 100 80"
-        class="campfire-svg"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <!-- Log 1 -->
-        <line
-          x1="28" y1="64" x2="62" y2="54"
-          stroke="#8B7355"
-          stroke-width="5"
-          stroke-linecap="round"
-        />
-        <!-- Log 2 -->
-        <line
-          x1="33" y1="58" x2="68" y2="66"
-          stroke="#8B4513"
-          stroke-width="4.5"
-          stroke-linecap="round"
-        />
-        <!-- Log 3 -->
-        <line
-          x1="24" y1="60" x2="48" y2="68"
-          stroke="#A0522D"
-          stroke-width="4"
-          stroke-linecap="round"
-        />
-        <!-- Flames — rotated 180° around center -->
-        <g transform="translate(0 10) rotate(180 47 34)">
-          <!-- Flame 1: large orange -->
-          <ellipse
-            cx="47" cy="40"
-            rx="16" ry="22"
-            fill="#FFB347"
-            class="flame flame-1"
-          />
-          <!-- Flame 2: medium yellow -->
-          <ellipse
-            cx="47" cy="33"
-            rx="11" ry="17"
-            fill="#FFCA3A"
-            class="flame flame-2"
-          />
-          <!-- Flame 3: small light yellow -->
-          <ellipse
-            cx="47" cy="28"
-            rx="7" ry="11"
-            fill="#FFF8D6"
-            class="flame flame-3"
-          />
-        </g>
-        <!-- Spark 1 -->
-        <circle
-          cx="44" cy="18" r="2"
-          fill="#FFB347"
-          class="spark spark-1"
-          style="--sx: -10px; --sy: -28px"
-        />
-        <!-- Spark 2 -->
-        <circle
-          cx="51" cy="14" r="1.5"
-          fill="#FFCA3A"
-          class="spark spark-2"
-          style="--sx: 12px; --sy: -32px"
-        />
-        <!-- Spark 3 -->
-        <circle
-          cx="39" cy="16" r="1.5"
-          fill="#FFF8D6"
-          class="spark spark-3"
-          style="--sx: -14px; --sy: -26px"
-        />
-      </svg>
+  <section class="wrap page">
+    <SectionTitle title="项目营地" note="从单片机上的第一盏灯，到你脚下的这座小岛。"
+      post="others/ProjectEXP" link="项目履历与获奖记录" />
+    <div class="filter" role="group" aria-label="按项目类型筛选">
+      <button v-for="group in groups" :key="group.name" type="button"
+        :aria-pressed="current === group.name" @click="current = group.name">
+        {{ group.name }}
+      </button>
+      <span role="status">{{ visibleProjects.length }} 个项目</span>
     </div>
-
-    <!-- Project grid -->
-    <div class="project-grid">
-      <ProjectTent v-for="p in projects" :key="p.id" :project="p" />
+    <div class="tents">
+      <ProjectTent v-for="project in visibleProjects" :key="project.id" :project="project" />
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.campsite-view {
-  max-width: 850px;
-  margin: 0 auto;
-  padding: var(--space-lg);
-  animation: fade-in-up 0.6s ease;
-}
-
-.view-title {
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--c-text-heading);
-  margin-bottom: var(--space-xs);
+.filter {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 8px;
+  color: var(--muted);
+  font-size: .92rem;
+  margin-bottom: 22px;
 }
-
-.title-icon {
-  flex-shrink: 0;
+.filter button {
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 750;
+  border-radius: 24px;
+  min-height: 42px;
+  padding-inline: clamp(10px, 1.7vw, 21px);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color .16s ease;
 }
-
-.view-sub {
-  color: var(--c-text-muted);
-  font-size: 1rem;
-  margin-bottom: 14px;
-}
-
-/* Campfire */
-.campfire-container {
-  text-align: center;
-  margin-bottom: 18px;
-}
-
-.campfire-svg {
-  width: 100px;
-  height: 80px;
-}
-
-/* Flames — use the flame-flicker keyframe from style.css */
-.flame {
-  transform-origin: 47px 40px;
-  animation: flame-flicker 1.5s ease-in-out infinite;
-}
-
-.flame-1 {
-  animation-duration: 1.5s;
-  animation-delay: 0s;
-}
-
-.flame-2 {
-  animation-duration: 1s;
-  animation-delay: 0.2s;
-}
-
-.flame-3 {
-  animation-duration: 0.8s;
-  animation-delay: 0.4s;
-}
-
-/* Sparks — use spark-float keyframe with CSS custom properties */
-.spark {
-  animation: spark-float 1.5s ease-out infinite;
-}
-
-.spark-2 {
-  animation-delay: 0.5s;
-}
-
-.spark-3 {
-  animation-delay: 1s;
-}
-
-/* Project grid */
-.project-grid {
+.filter button[aria-pressed=true] { background: var(--sun); }
+.filter span { margin-left: auto; }
+.tents {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 2vw, 26px);
+}
+@media (hover:hover) and (pointer:fine) {
+  .filter button[aria-pressed=false]:hover { background: #ffefb5; }
+}
+@media (max-width: 960px) {
+  .tents { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 660px) {
+  .tents { grid-template-columns: minmax(0,1fr); }
+  .filter { gap: 2px; font-size: .88rem; margin-bottom: 14px; flex-wrap: wrap; }
+  .filter button { padding-inline: clamp(6px, 2.5vw, 14px); min-height: 39px; }
+  .filter span { position: absolute; clip-path: inset(50%); }
 }
 </style>

@@ -1,817 +1,342 @@
 ---
-title: BLE MESH 的相关信息
+title: BLE Mesh 配网详解：从设备信标到首条配置消息
 series: ble
 modtime: 2023/11/21
 ---
 
-### MESH信息
+调试手机给灯具配网时，常见的第一条写入只有 `03 00 05`。如果直接拿第一个字节到配网指令表里找，会把它读成「公钥」。实际意思却是邀请设备加入网络，并请设备提示用户 5 秒。
 
-1. GATT基本信息
+这篇以 [Bluetooth Mesh Protocol 1.1.1](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/mshprt_v1-1-1_1761227399/MshPRT_v1.1.1/out/en/index-en.html) 为准。先把外层承载拆开，再跟一遍两个设备之间的对话。后半段保留配网字段、出错位置和网络安全上下文，方便对照自己设备的协议栈日志。
 
-|类型|特征服务|数据写入特性|数据通知特性|
-|---|---|---|---|
-|Provisioning|1827|0x2ADB|0x2ADC|
-|Proxy|1828|0x2ADD|0x2ADE|
+## 1. 看日志前，先确定从哪一层开始
 
-2. 广播信息
+Provisioner 是配网器，例如手机。Provisionee 是等待入网的设备，例如有两路开关的灯。两者要完成发现、交换能力、验证身份和分配网络参数。常见的直接配网方式有两种。
 
-2.1 广告类型
+| 场景 | PB-ADV | PB-GATT |
+| --- | --- | --- |
+| 怎样发现设备 | 监听未配网设备信标 | 扫描包含 Mesh Provisioning Service 的可连接广播 |
+| 怎样开始 | 建立带 Link ID 的逻辑会话 | 建立 LE 连接，发现服务，开启 Data Out 通知 |
+| 怎样搬运配网 PDU | 广播里的 Generic Provisioning PDU | 特征值里的 Proxy PDU |
+| 长消息看哪里 | Transaction Number、SegN、Segment Index | SAR、Message Type 和实际 ATT MTU |
 
-|名称|类型|描述|
-|---|---|---|
-|PB-ADV|0x29||
-|Mesh Message|0x2A||
-|Mesh Beacon|0x2B||
+还有一种 [远程配网 PB-Remote](https://www.bluetooth.com/mesh-remote-provisioning/)，由网络中的远程配网服务器帮助接触远处的设备。下面的字节示例仅覆盖前两种直接承载。
 
-2.2 广告数据格式
+### 广播类型和服务 UUID
 
-2.2.1 Mesh Beacon
+| 字段来源 | 编号 | 含义 |
+| --- | --- | --- |
+| 广播 AD Type | `0x29` | PB-ADV 配网事务 |
+| 广播 AD Type | `0x2A` | Mesh Message，数据区是 Network PDU |
+| 广播 AD Type | `0x2B` | Mesh Beacon，接着看 Beacon Type |
+| 广播 AD Type | `0x16` | 16 位 UUID 的 Service Data，例如 PB-GATT 的设备识别信息 |
 
-未配网设备
+| 服务 | UUID | Data In，客户端写入 | Data Out，服务器通知 |
+| --- | --- | --- | --- |
+| Mesh Provisioning | `0x1827` | `0x2ADB` | `0x2ADC` |
+| Mesh Proxy | `0x1828` | `0x2ADD` | `0x2ADE` |
 
-|名称|大小|描述|
-|---|---|---|
-|Beacon Type|1 Byte|未配网为 0x01|
-|Device UUID|16 Byte|设备UUID|
-|OOB Information|2 Byte|蓝牙之外的配网方式|
-|URI Hash|4 Byte|使用URI AD类型发布的关联URI的哈希值|
+服务里的 In 和 Out 以服务器为参照。配网时客户端用 Write Without Response 写入 `0x2ADB`，在发送第一条消息之前，先在 `0x2ADC` 上注册通知回调并成功配置 CCCD 为 `01 00`。普通 GATT 连接成功，仍不代表完成了 Mesh 配网。
 
+查编号可用 [Bluetooth SIG · Assigned Numbers](https://www.bluetooth.com/specifications/assigned-numbers/)。在广播的 16 位服务 UUID 字段里，`0x1827` 按小端排列为 `27 18`。进入 Mesh 协议后要按相应 PDU 的字段规则读取，不能对整包做一次统一的字节翻转。
 
-******
+### 未配网信标逐字节检查
 
-### MESH 公式与数据定义
+以下偏移以 Beacon Type 为第 0 字节，不包括 AD Length 和 AD Type。`0x00` 是未配网设备信标，`0x01` 是 Secure Network Beacon，`0x02` 是 Mesh Private Beacon。
 
-#### 1. 公式
+| 偏移 | 长度 | 字段 | 如何使用 |
+| --- | --- | --- | --- |
+| 0 | 1 | Beacon Type | 未配网应为 `00` |
+| 1–16 | 16 | Device UUID | 与配网器上选中的设备核对 |
+| 17–18 | 2 | OOB Information | 标示带外信息来源和可用能力 |
+| 19–22 | 4，可选 | URI Hash | 用于关联另一个 URI 广播 |
 
-##### 1.1 AES-CCM 公式
+没有 URI Hash 时，信标本体 19 字节，完整 AD 结构开头应是 `14 2B 00`。有 URI Hash 时，本体 23 字节，开头为 `18 2B 00`。这里 `14`、`18` 都是十六进制，Length 只算后面的 AD Type 和数据。
 
-$chiphertext,mic = AES-CCM_k(n,m,a)$
-  - k：128bit Key
-  - n：104bit nonce
-  - m：要加密和验证的数据
-  - a：附加数据，可为0
-  - chiphertext：加密后的数据
-  - mic：m和a的消息完整性检查值
+OOB（Out of Band）位图从最低位 0 起算。下表的位号用十进制书写。
 
-##### 1.2 s1 ‘盐’产生函数
+| 位号 | 说明 |
+| --- | --- |
+| 0、1 | 其他方式、电子信息或 URI |
+| 2、3、4 | 二维码、条形码、NFC |
+| 5、6 | 数字、字符串 |
+| 7、8 | 支持证书配网、支持配网记录 |
+| 9、10 | 保留 |
+| 11、12 | 包装盒上、盒内 |
+| 13、14、15 | 纸张上、手册内、设备上 |
 
-$s1(M) = AES-CMAC_{ZERO}(M)$
-  - ZERO：0 of 128 bit
+例如 `0x8004` 同时表示设备上有二维码。它是查找带外信息的提示，不能证明扫描到的设备已经通过认证。
 
-##### 1.3 s2 ‘盐’产生函数
+## 2. PB-GATT 的两层消息头
 
-$s2(M) = HMAC-SHA-256_{ZERO}(M)$
-  - ZERO：0 of 256 bit
+取出 Data In 或 Data Out 的特征值后，先解释 Proxy PDU 首字节。高两位为 SAR，低六位为 Message Type。完整内容重组完，才轮到里面的 Provisioning PDU 类型。
 
-##### 1.4 k1 推导函数
+| SAR | 内容 | 配网消息的首字节 |
+| --- | --- | --- |
+| `00` | 完整消息 | `03` |
+| `01` | 首段 | `43` |
+| `10` | 中间段 | `83` |
+| `11` | 末段 | `C3` |
 
-$T = AES-CMAC_{SALT}(N)$
+Proxy Message Type 分为 `00` 网络 PDU、`01` 信标、`02` 代理配置和 `03` 配网 PDU。Mesh Provisioning Service 上使用的是最后一种。每段都有自己的 Proxy 头，重组时只拼接各段头之后的数据。
 
-$K1(N,SALT,P) = AES-CMAC_T(P)$
-  - N：0或更多数据
-  - SLAT：128 bit
-  - P：0或更多数据
+```text
+03 00 05
+│  │  └─ Attention Duration，5 秒
+│  └──── Provisioning Invite，配网协议的消息类型
+└─────── SAR=00，Message Type=03，完整的配网消息
+```
 
-##### 1.5 K2 推导函数
+Attention Duration 指设备用来吸引注意的时间，例如让选中的灯闪烁。它与配网会话的超时是两回事。
 
-$SALT = s1("smk2")$
+### 一个可以核算的分段例子
 
-$T = AES-CMAC_{SALT}(N)$
-  - N：128 bit的数据
+假设实际 ATT MTU 是 23，普通 Write Command 或单值通知可用 20 字节特征值。每段再减去 1 字节 Proxy 头，剩 19 字节。Provisioning Public Key 含 1 字节类型和 64 字节公钥，合计 65 字节。在各段尽量装满时，会看到以下四次传输。
 
-P：至少1个字节的数据
-$T0 = empty string(zero length)$  
-$T1 = AES-CMAC_T(T0 || P || 0x01)$  
-$T2 = AES-CMAC_T(T1 || P || 0x02)$  
-$T3 = AES-CMAC_T(T2 || P || 0x03)$  
-$k2(N,P) = (T1 || T2 || T3)mod 2^{263}$
+| 次数 | Proxy 头 | 本段承载的数据 | 特征值总长 |
+| --- | --- | --- | --- |
+| 1 | `43` | `03` 和前 18 字节公钥 | 20 |
+| 2 | `83` | 接下来 19 字节 | 20 |
+| 3 | `83` | 再 19 字节 | 20 |
+| 4 | `C3` | 最后 8 字节 | 9 |
 
-##### 1.6 K3 推导函数
+检查点是 `19 + 19 + 19 + 8 = 65`。若应用收到的已经是协议栈重组后的 Provisioning PDU，起始字节就直接是公钥类型 `03`，不应再跳过一个字节。ATT MTU 足够大时，完整特征值才可能是 `03 03 [X:32] [Y:32]`。
 
-$SALT = s1("smk3")$
+## 3. PB-ADV 的事务头
 
-$T = AES-CMAC_{SALT}(N)$
-  - N：128 bits的数据
+广播数据区从 AD Length 开始时，依次是下列字段。
 
-$k3(N) = AES-CMAC_T("id64"||0x01)mod 2^{64}$
+```text
+Length | AD Type=29 | Link ID(4) | Transaction Number(1) | Generic Provisioning PDU(1…24)
+```
+
+同一配网 PDU 的各段及其重发共用 Transaction Number。Link ID 区分会话。Generic Provisioning PDU 首字节的低两位是 GPCF，高六位随格式变化。它与 Proxy 头的位分配正好是两套规则。
+
+| 低两位 GPCF | 高六位 | 后续内容 |
+| --- | --- | --- |
+| `00`，Transaction Start | 最后一段编号 SegN | TotalLength 两字节，FCS 一字节，然后是第 0 段 |
+| `01`，Transaction Ack | 全零 | 无，单字节 `01` |
+| `10`，Transaction Continuation | 当前段号 | 该段的配网数据 |
+| `11`，Bearer Control | BearerOpcode | 根据操作码确定 |
+
+例如 `0x12` 的低两位为 `10`，右移两位得到 4，表示编号为 4 的继续段。段号从 0 计，不能把高六位按整个字节的数值解释。
+
+PB-ADV 的 Generic Provisioning PDU 最多 24 字节。首段扣掉 4 字节头能放 20 字节，继续段扣掉 1 字节头能放 23 字节。上节那条 65 字节公钥消息，在这里可以切为 `20 + 23 + 22` 三段。SegN 为 2，因此首段的控制字节是 `08`，后两段的控制字节依次是 `06` 和 `0A`。
+
+FCS 覆盖完整的 Provisioning PDU，采用规范引用的 3GPP TS 27.010 算法，多项式为 `x^8 + x^2 + x + 1`。比较时注意不要把 Link ID、事务号或每段的传输头算进去。
+
+### 建链与关链
+
+| 动作 | BearerOpcode | 合入 GPCF 后的字节 | 参数 |
+| --- | --- | --- | --- |
+| Link Open | `00` | `03` | Device UUID，16 字节 |
+| Link ACK | `01` | `07` | 无 |
+| Link Close | `02` | `0B` | Reason，`00` 成功、`01` 超时、`02` 失败 |
+
+Link ACK 确认会话已经建立，Transaction Ack 确认一笔配网 PDU 已经收齐，Provisioning Complete 才表示设备完成配网。日志里笼统写「收到 ACK」很难定位后续卡住的阶段。
+
+## 4. 两端怎样选定配网参数
+
+下面的类型都从 **重组后的 Provisioning PDU** 开始数，首字节高两位为零，低六位是类型。表中长度只统计参数，不含这个类型字节。
+
+| 类型 | 名称 | 参数字节数 | 方向或作用 |
+| --- | --- | --- | --- |
+| `00` | Invite | 1 | 配网器发送 Attention Duration |
+| `01` | Capabilities | 11 | 设备报告元素数量、安全算法和带外能力 |
+| `02` | Start | 5 | 配网器选择公钥方式和认证方法 |
+| `03` | Public Key | 64 | 配网器发送公钥，设备公钥可经约定的带外方式提供 |
+| `04` | Input Complete | 0 | 设备完成所需输入时通知配网器 |
+| `05` | Confirmation | 16 或 32 | 双方交换确认值 |
+| `06` | Random | 16 或 32 | 双方交换本次会话的随机数 |
+| `07` | Data | 33 | 配网器发送 25 字节密文和 8 字节 MIC |
+| `08` | Complete | 0 | 设备确认完成 |
+| `09` | Failed | 1 | 设备报告错误码 |
+| `0A` 至 `0D` | 配网记录相关 | 可变 | 详见下文的记录请求 |
 
-##### 1.7 K4 推导函数
+### Capabilities 的 11 字节
 
-$SALT = s1("smk4")$
+假设有一块双路灯板，能显示 6 位数字。下面给出一组示例字段，空格按字段边界划分。
 
-$T = AES-CMAC_{SALT}(N)$
-  - N：128 bits的数据
+```text
+01    02  0002  00  00  06  0008  00  0000
+类型  数量 算法  公钥 OOB 输出 输出项 输入 输入项
+```
 
-$k4(N) = AES-CMAC_T("id6" || 0x01) mod 2^(6)$
+| 按顺序排列 | 字节数 | 示例解释 |
+| --- | --- | --- |
+| Number of Elements | 1 | `02`，需要两个连续单播地址。合法数量为 1 至 255 |
+| Algorithms | 2 | `0002`，位 1 置位，支持 HMAC-SHA-256 方案 |
+| Public Key Type | 1 | 位 0 为 1 表示公钥可通过带外方式获得，这里为 0 |
+| OOB Type | 1 | 位 0 表示有静态带外信息，位 1 表示只接受带外认证 |
+| Output OOB Size | 1 | `06`，输出能力上限为 6 |
+| Output OOB Action | 2 | `0008`，支持输出数字 |
+| Input OOB Size | 1 | `00`，不支持输入 |
+| Input OOB Action | 2 | `0000`，没有输入操作 |
 
-##### 1.8 K5 推导函数
+按 1.1.1 版，Algorithms 的位 1 必须置位。位 0 代表 CMAC 方案。若 OOB Type 的位 1 置位，则算法位 0 必须清零，同时至少提供一种带外认证方式。输入和输出 Size 为 0 表示不支持，对应能力字段的非零范围为 1 至 32，实际使用还要满足算法和动作的约束。
 
-$T = HMAC-SHA-256_{SALT}(N)$
+### Capabilities 是位图，Start 是选择值
 
-$k5(N,SALT,P) = HMAC-SHA-256_T(P)$
+| 操作 | 能力里的置位掩码 | Start 的 Action |
+| --- | --- | --- |
+| 输出闪灯、鸣响、振动 | `0001 / 0002 / 0004` | `00 / 01 / 02` |
+| 输出数字、字母数字 | `0008 / 0010` | `03 / 04` |
+| 输入按压、扭动 | `0001 / 0002` | `00 / 01` |
+| 输入数字、字母数字 | `0004 / 0008` | `02 / 03` |
 
-##### 1.9 Network layer encryption
+对上面的能力选择输出 6 位数字，Start 的示例为 `02 01 00 02 03 06`。
 
-可管理的泛洪安全材料使用以下公式从可管理的泛洪安全凭证中导出:  
-$NID || EncryptionKey || PrivacyKey = k2(NetKey,0x00)$
+| 字段 | 取值 | 解释 |
+| --- | --- | --- |
+| PDU Type | `02` | Start |
+| Algorithm | `01` | HMAC-SHA-256，`00` 才对应 CMAC |
+| Public Key | `00` | 带内传输设备公钥，`01` 表示使用带外设备公钥 |
+| Authentication Method | `02` | Output OOB，由设备输出、用户在配网器一侧输入 |
+| Authentication Action | `03` | 数字输出 |
+| Authentication Size | `06` | 使用 6 位数字 |
 
-定向安全材料由定向安全凭证导出，公式如下:
-$NID || EncryptionKey || PrivacyKey = k2(NetKey,0x02)$
+其他认证方法为 `00` 无 OOB、`01` 静态 OOB、`03` 输入 OOB。无 OOB 和静态方式的 Action 与 Size 都填零。如果设备不支持产品要求的认证方式，停止并提示用户检查设备，不能为了让流程成功自行降低安全要求。
 
+## 5. 认证和写入网络参数
 
-$EncDst || EncTransportPDU,NetMIC = AES-CCM_EncryptionKey(networkt nonce,DST || TransportPDU)$
+接着上面的例子，公钥走带内通道，认证方式为 Output OOB。下面按配网协议层的顺序列出要观察的事件。方括号表示长度占位，真实日志无需打印安全材料。
 
-#### 2 数据定义
+```text
+配网器 → 灯板    00 05                          Invite
+灯板 → 配网器    01 02 0002 00 00 06 0008 00 0000
+配网器 → 灯板    02 01 00 02 03 06              Start
+配网器 → 灯板    03 [X:32] [Y:32]              Public Key
+灯板 → 配网器    03 [X:32] [Y:32]              Public Key
+                灯板显示数字，用户在配网器输入
+配网器 → 灯板    05 [32]                       Confirmation
+灯板 → 配网器    05 [32]                       Confirmation
+配网器 → 灯板    06 [32]                       Random
+灯板 → 配网器    06 [32]                       Random
+配网器 → 灯板    07 [密文:25] [MIC:8]          Data
+灯板 → 配网器    08                            Complete
+```
 
-##### 2.1 Sequence Number / 序号
+若使用 Input OOB，用户在入网设备上完成输入后，设备还要发 `04` Input Complete。若使用已验证的带外设备公钥，配网器发送自身公钥，设备不再通过这条链路重复传回公钥。无论公钥从哪来，都必须由协议栈验证。
 
-网络PDU的SEQ字段中包含的序列号是一个24位的值，主要设计用于防止重放攻击。同一节点内的元素可能共享也可能不共享序列号空间。每个消息源（由SRC字段中的单播地址标识）在每个新的网络PDU中都有一个不同的序列号，对于BLE MESH的安全性至关重要。   
-使用24位序号，一个元素可以在重复一个nonce之前传输16,777,216条消息。如果一个元素平均每五秒传输一条消息（代表已知用例的相当高频消息），那么该元素可以在nonce重复之前传输2.6年。   
-每个元素应该对其生成的网络PDU使用严格递增的序列号。在序列号接近最大值（0xFFFFFF）之前，元素应该使用IV更新程序更新IV索引。这样做是为了确保序列号不会重复。  
+### 认证时常见的三个长度
 
-#### 2.2 IV Index / IV 索引
+1. P-256 公钥的 X、Y 各 32 字节，线上的参数共 64 字节。库函数导出的公钥若带格式前缀，先用库的规范接口完成转换和校验。
+2. ConfirmationInputs 顺序固定，是 Invite 参数 1、Capabilities 参数 11、Start 参数 5、配网器公钥 64、设备公钥 64，合计 145 字节。这里不含 Proxy 头或各条配网消息的类型字节，也不随本地角色改变顺序。
+3. 算法 `00` 对应 16 字节 Confirmation 和 16 字节 Random，算法 `01` 对应 32 和 32。145 字节是确认计算的输入之一，绝不会原样作为 Confirmation 发出去。确认失败时应终止本次会话，核对选项和用户输入，重新建立安全会话。
 
-IV索引是一个32位的值，是一个共享的网络资源（即，BLE MESH中的所有节点共享同一个IV索引值，并用它来表示他们所属的所有子网）。  
-IV索引从0x00000000开始，在IV更新过程中递增。值增加的时机不必精确，因为最不重要的位在每个网络PDU中都会通信。由于IV索引值是一个32位的值，一个BLE MESH可以运行大约5万亿年，直到IV索引包裹。  
-IV索引通过安全网络信标或网状私有信标在网络内共享。在子网上接收到的IV更新被处理并传播到该子网。传播是通过设备传输带有该特定子网更新的IV索引的安全网络信标或网状私有信标来实现的。  
-如果主子网上的设备在主子网上接收到更新，它应该将IV更新传播到所有其他子网。如果主子网上的设备在任何其他子网上接收到IV更新，该更新应被忽略。 如果一个节点在一段时间内从BLE MESH中缺席，它可以扫描安全网络信标或网状私有信标，或者它可以使用IV索引恢复程序，因此可以自主设置IV索引值。 
+### Provisioning Data 的 25 字节
 
-#### 2.3 Nonce / 临时标志
+| 字段 | 字节数 | 设备要保存的内容 |
+| --- | --- | --- |
+| Network Key | 16 | 网络密钥 NetKey |
+| Key Index | 2 | NetKey 的全局索引，按协议指定格式编码 |
+| Flags | 1 | 位 0 表示密钥刷新状态，位 1 表示是否正在 IV 更新，位 2 至 7 保留 |
+| IV Index | 4 | 该网络当前的 IV Index |
+| Unicast Address | 2 | 主元素的单播地址 |
 
-Nonce是一个13字节的值，对于每次新的消息加密都是唯一的。这使用了四种不同的nonce。nonce的类型由nonce的第一个字节确定，称为Nonce类型。
+这是**加密前**的格式。线上看到 `07` 后面应当是完整密文和 8 字节认证字段。按配网器给主元素分配 `0x0101` 的例子，两个元素使用 `0x0101` 和 `0x0102`，下一个节点至少要避开这两个地址。单播范围是 `0x0001` 到 `0x7FFF`，最后一个地址不能作为双元素节点的起点。
 
-|值|类型|说明|
-|---|---|---|
-|0x00|网络临时标志(Network Nonce)|与EncryptionKey一起用于网络身份验证和加密|
-|0x01|应用临时标志(Application Nonce)|与应用程序密钥一起使用，用于上层传输身份验证和加密|
-|0x02|设备临时标志(Device Nonce)|Used with a device key for upper transport authentication and
-encryption|
-|0x03|代理临时标志(Proxy Nonce)|与EncryptionKey一起使用，用于代理身份验证和加密|
-|0x04|代理请求临时标志(Proxy Aolicitation Nonce)|与EncryptionKey一起使用，用于代理请求身份验证和加密|
-|0x05-0xFF|RFU|保留|
+### 可选的配网记录
 
-******
+支持证书或配网记录的设备，可在相关配网流程中提供记录列表和分片。按设备能力和协议规定的顺序请求，无对应能力时不要把读记录当成所有设备都要经过的步骤。
 
-### MESH网络信息帧格式
+| 类型 | 参数 | 边界检查 |
+| --- | --- | --- |
+| `0C` Records Get | 无 | 请求支持的记录 ID |
+| `0D` Records List | 2 字节扩展位图，随后为记录 ID 列表 | 按两字节 ID 解析剩余内容 |
+| `0A` Record Request | Record ID、片段偏移、片段最大长度，各 2 字节 | 最大长度必须非零，并且不超过当前承载的接收能力 |
+| `0B` Record Response | 状态 1 字节，ID、偏移、总长各 2 字节，随后是片段 | 状态 `00` 成功、`01` 无此记录、`02` 偏移越界 |
 
-#### 1. 未配网Beacon格式
+接收片段时检查 ID 和偏移是否与请求相符，实际片段长度不得超过剩余长度。未收齐但返回了空数据时要停止重试并报告异常，避免在同一偏移处循环。收齐证书数据也不等于证书有效，仍需执行规定的身份验证。
 
-|Name|Addr|长度|描述|
-|---|---|---|---|
-|Beacon Type|0x00|1 Byte|未配网设备的信标类型|
-|Device UUID|0x01 - 0x10|16 Byte|蓝牙设备的UUID|
-|OOB Information|0x11 - 0x12|2 Byte|公开频段信息|
-|URI Hash|0x13 - 0x0x16|4|使用URI AD类型发布的关联URI的哈希值|
+## 6. 收到 Complete 后，先读组成数据
 
-##### 1.1 OOB(Out of Band)信息内容
+Complete 说明设备拿到了网络参数。这一步还没有给应用模型配置 AppKey、绑定关系和发布订阅地址。
 
-|bit|描述|
-|---|---|
-|0x00|杂项/其他|
-|0x01|Electronic / URI|
-|0x02|二维码|
-|0x03|条形码|
-|0x04|NFC|
-|0x05|数字|
-|0x06|字符|
-|0x07|基于证书的配置支持|
-|0x08|支持配置记录|
-|0x09|保留|
-|0x10|保留|
-|0x11|在模块上|
-|0x12|在模块中|
-|0x13|在纸上|
-|0x14|在手册内|
-|0x15|附于设备上|
-
-#### 2. 通用配网PDU格式
-
-|Name|Addr|长度|描述|
-|---|---|---|---|
-|Bear OPCode|0x00|6 bit|操作码|
-|GPCF|0x00|2 bit|通用配网控制格式|
-|GPPF||N Byte|通用配网负载|
-
-##### 2.1 事务开始PDU
-
-|Name|Addr|长度|描述|
-|---|---|---|---|
-|SegN|0x00|6 bit|最后一段的数字|
-|GPCF|0x00|2 bit|0b00 - 事务开始标志|
-|Total length|0x01|2 Byte|负载中的字节数|
-|FCS|0x03|1 Byte|负载中的帧校验序列|
-
-FCS：计算方式 - X8 + x2 + x1 + 1
-
-例子：0x00 0000 00
-
-##### 2.2 事务确认PDU
-
-|Name|Addr|长度|描述|
-|---|---|---|---|
-|Padding|0x00|6 bit|仅为0值|
-|GPCF|0x00|2 bit|0b01 - 事务确认标志|
-
-例子：0x01
-
-##### 2.3 事务继续PDU
-
-|Name|Addr|长度|描述|
-|---|---|---|---|
-|Segment Index|0x00|6 bit|事务段号|
-|GPCF|0x00|2 bit|0b10 - 事务继续标志|
-
-例子：0x12
-事务继续标志的第16号事务段。
-
-##### 2.4 配网承载器控制PDU
-
-|Name|Addr|长度|描述|
-|---|---|---|---|
-|Bearer OPCode|0x00|6 bit|配网承载器控制码|
-|GPCF|0x00|2 bit|0b11 - 配网承载器控制标志|
-
-###### 2.4.1 操作码
-
-|Name|Val|描述|
-|---|---|---|
-|Link Open|0x00|打开一个会话|
-|Link ACK|0x01|会话应答|
-|Link Close|0x02|关闭会话|
-|RFU|0xFC|保留|
-
-- Link Open 
-  - Val: 0x00
-  - 打开一个会话
-  - |Code|Device UUID|
-    |---|---|
-    |0x03|[...]16 Byte|
-- Link Ack
-  - Val: 0x01
-  - 会话应答
-  - |Code|
-    |---|
-    |0x07|
-- Link Close
-  - Val: 0x02
-  - 关闭应答
-  - |Code|Reason|
-    |---|---|
-    |0x0B|[0x00:Sucess]/[0x01:Timeout]/[0x02:Fail]|
-
-#### 3. 配网协议PDU格式
-
-|名称|地址|长度|描述|
-|---|---|---|---|
-|Padding|0x00|2 bit|仅为0值|
-|Type|0x00|6 bit|配网PDU类型|
-|Parameters|0x01|N Byte|消息参数|
-
-##### 3.1 配网PDU类型
-
-|类型|名称|描述|
-|---|---|---|
-|0x00|Netwrok PDU|网络 PDU|
-|0x01|Mesh Beacon|Mesh 信标|
-|0x02|Proxy Configuration|代理设置|
-|0x03|Provisioning PDU|配网 PDU|
-
-##### 3.2 Parameters字段
-
-|类型|名称|描述|
-|---|---|---|
-|0x00|Provisioning Invite|邀请设备加入mesh网络|
-|0x01|Provisioning Capabilities|表示入网设备的配网能力|
-|0x02|Provisioning Start|表示配网器根据设备能力选择的配网方式(ECDH)|
-|0x03|Provisioning Public Key|包含设备或配网器的公钥（两端都要发）|
-|0x04|Provisioning Input Complete|表示用户已完成输入值|
-|0x05|Provisioning Confirmation|包含设备或配网器的配网确认值|
-|0x06|Provisioning Random|包含设备或配网器的配网随机值|
-|0x07|Provisioning Data|包括分配的主元素单播地址,网络密钥及索引,标志和IV索引|
-|0x08|Provisioning Complete|表示配网完成|
-|0x09|Provisioning Failed|表示配网失败|
-|0x0A|Provisioning Record Request|表示请求从入网设备检索一个配网记录片段|
-|0x0B|Provisioning Record Response|包含配网记录片段或错误状态，作为对配网记录请求的响应|
-|0x0C|Provisioning Records Get|表示请求检索被入网设备支持的配网记录ID列表|
-|0x0D|Provisioning Records List|包含被入网设备支持的配网记录ID列表|
-|0x0E–0xFF|RFU|保留供将来使用|
-
-###### 3.2.1 配网邀请
-
-配网设备发送入网邀请PDU，以向未入网设备指示配置过程正在开始。
-
-|名称|大小|描述|
-|---|---|---|
-|Attention Duration|1 Byte|通常用于在配对过程中，用于提示或吸引注意力的继续时间|
-
-###### 3.2.2 配网能力/入网配置
-
-入网设备发送入网配置信息的PDU，以向配网设备指示其支持的配置能力。
-
-|名称|大小|描述|
-|---|---|---|
-|Number of Elements|1|入网设备支持的元素数量|
-|Algorithms|2|支持的算法类型|
-|Public key Type|1|支持的公钥类型|
-|OOB Type|1|主持的非主频道通信的类型|
-|Output OOB Size|1|OOB输出的最大长度|
-|Output OOB Action|2|OOB支持的输出操作|
-|Input OOB Size|1|OOB输入的最大长度|
-|Input OOB Action|2|OOB支出的输入操作|
-
-3.2.2-1 Number of Elements / 元素数量
-
-数值范围：1-255，不允许设置为0。
-
-3.2.2-2 Algorithms / 加密算法
-
-|数值(bit)|名称|
-|---|---|
-|0x0001(0 bit)|BTM_ECDH_P256_CMAC_AES128_AES_CCM|
-|0x0002(1 bit)|BTM_ECDH_P256_HMAC_SHA256_AES_CCM|
-|0xFFFC|保留|
-
-3.2.2-3 Public Key Type / 公钥类型
-
-数值仅为0，可用的公钥开放式出厂设置信息
-
-3.2.2-4 OOB Type / 带外类型
+1. 配网器保存设备记录和地址范围，通过配置客户端读取 Composition Data Page 0，核对元素数量和每个元素的模型列表。
+2. 需要通过手机继续接入时，重新发现可用的 Mesh Proxy 服务并启用 Data Out 通知。配网连接和代理连接的服务 UUID 不同。
+3. 对目标节点执行 AppKey Add，检查状态后，对正确的元素及模型执行 Model App Bind。配置操作使用设备密钥，由协议栈管理。
+4. 先对单播地址发一条 Generic OnOff Get，确认收到 Status。最后再设组订阅和模型发布，并测试两个元素是否独立受控。
 
-|数值(bit)|描述|
-|---|---|
-|0x01(0b0000 0001)|可用的静态OOB信息|
-|0x02(0b0000 0010)|仅支持OOB认证的配网设备|
-|0xFC(0b1111 1100)|保留|
+### Network PDU 的各段
 
-3.2.2-5 Output/Input OOB Size OOB / 输入输出OOB的最大长度
+| 字段 | 长度 | 用途 |
+| --- | --- | --- |
+| IVI / NID | 1 位 + 7 位 | IV Index 的最低位和网络标识，帮助选择安全上下文 |
+| CTL / TTL | 1 位 + 7 位 | 区分控制消息和 Access 消息，限制中继传播 |
+| SEQ | 3 字节 | 本次网络层发送的序号 |
+| SRC / DST | 各 2 字节 | 来源元素和目标地址 |
+| TransportPDU | 变长 | 在普通承载下，Access 最多 16 字节，Control 最多 12 字节 |
+| NetMIC | 4 或 8 字节 | CTL 为 0 时用 4，CTL 为 1 时用 8 |
 
-|数值(Byte)|描述|
-|---|---|
-|0x00| 不支持OOB输入输出 |
-|0x01-0x08|入网设备支持的最大输入输出长度|
-|0x09-0xFF|保留|
+受管泛洪中，TTL 为 0 的新消息只供邻近节点接收。收到 TTL 为 1 的消息时不再继续中继。收到 2 至 127 的消息，还要满足中继功能、缓存和网络配置等条件才会转发，中继时递减 TTL。
 
-3.2.2-6 Input/Ouput OOB Action / 输入输出OOB的操作
+同一源地址创建新的 Network PDU 时要遵守 24 位 SEQ 的单调递增规则。24 位有 16,777,216 个取值，假设平均 5 秒创建一个新 PDU，约 2.66 年便会耗尽一轮。分段、额外业务和重启时预留的序号都会改变实际消耗速度。**不要重启就把 SEQ 清零。** 使用协议栈的持久化、IV Update 和 IV Index Recovery 流程，掉电恢复也要纳入测试。
 
-- 输出
+IV Index 是网络共享的 32 位状态。IVI 只携带它的最低一位，不能单独还原全部索引。长时间离线的设备重新上线时，由协议栈处理安全网络信标或私有信标，按状态机执行必要的恢复。
 
-|数值(bit)|描述|数据类型
-|---|---|---|
-|0x01(0b0000 0001)|闪烁(灯光)|数字|
-|0x02(0b0000 0010)|鸣响(声音)|数字|
-|0x04(0b0000 0100)|振动(触感)|数字|
-|0x08(0b0000 1000)|输出数字|数字|
-|0x10(0b0001 0000)|输出字符|字符|
-|0xE0(0b1110 0000)|保留|NULL|
+## 7. 安全材料速查
 
-- 输入
+下面保留的是核对协议栈接口时常用的记号。实现使用经验证的 Mesh 协议栈和平台密码库。调试采用规范测试向量，不将设备私钥、认证值、会话密钥和生产网络密钥写入日志。
 
-|数值(bit)|描述|数据类型
-|---|---|---|
-|0x01(0b0000 0001)|按压|数字|
-|0x02(0b0000 0010)|扭动|数字|
-|0x04(0b0000 0100)|输入数字|数字|
-|0x08(0b0000 1000)|输入字符|字符|
-|0xF0(0b1111 0000)|保留|NULL|
+### 从 s1、k1 到业务密钥
 
-###### 3.2.3 开始配网
+| 记号 | 输出和用途 |
+| --- | --- |
+| AES-CCM | 使用 128 位密钥和 13 字节 Nonce，输出密文和相应长度的 MIC。附加认证数据由具体消息决定 |
+| s1、s2 | 生成盐。s1 使用全零 128 位密钥的 AES-CMAC，s2 使用全零 256 位密钥的 HMAC-SHA-256 |
+| k1、k5 | 输入 N、SALT 和 P，分别使用 AES-CMAC、HMAC-SHA-256 进行两步派生，输出分别为 128、256 位 |
+| k2 | 产生 7 位 NID 和两个 128 位的网络层密钥 EncryptionKey、PrivacyKey |
+| k3 | 从 NetKey 得到 64 位 Network ID，用于识别子网 |
+| k4 | 从 AppKey 得到 6 位 AID，帮助选择候选应用密钥 |
 
-|名称|大小|描述|
-|---|---|---|
-|Algorithm|1 Byte|用于配网的加密算法|
-|Public Key|1 Byte|使用的公钥|
-|Authentication Method|1 Byte|使用的认证方法|
-|Authentication Action|1 Byte|选择OOB的输入操作或输出操作或无操作|
-|Authentication Size|1 Byte|OOB的输入输出大小或0|
+原笔记中的拼接记号 `||` 表示按顺序连接字节串，`lowN` 取最低 N 位。排查已有实现的互操作差异时，可以对照以下关系和 [Mesh Protocol 第 3.9 节与第 5.4 节](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/mshprt_v1-1-1_1761227399/MshPRT_v1.1.1/out/en/index-en.html)，尤其注意不同用途的标签和输出长度。
 
-3.2.3-1 Algorithms / 加密算法
+```text
+k1: T = CMAC(SALT, N)           → CMAC(T, P)
+k5: T = HMAC-SHA256(SALT, N)    → HMAC-SHA256(T, P)
 
-|数值|名称|
-|---|---|
-|0x00|BTM_ECDH_P256_CMAC_AES128_AES_CCM|
-|0x01|BTM_ECDH_P256_HMAC_SHA256_AES_CCM|
-|0x02-0xFF|保留|
+k2: T = CMAC(s1("smk2"), N)
+    T1 = CMAC(T, P || 0x01)
+    T2 = CMAC(T, T1 || P || 0x02)
+    T3 = CMAC(T, T2 || P || 0x03)
+    结果 = low263(T1 || T2 || T3)
 
-其中，[BTM_ECDH_P256_CMAC_AES128_AES_CCM](https://www.bluetooth.com/mesh-feature-enhancements-summary/#_Toc143179305)使用了基于RFC 4493规范中的FIPS P-256(NIST P-256/secp256r1)参数。
+k3: T = CMAC(s1("smk3"), N)    → low64(CMAC(T, "id64" || 0x01))
+k4: T = CMAC(s1("smk4"), N)    → low6(CMAC(T, "id6" || 0x01))
+```
 
-公式：$ y^2 = x^3 + ax + b(mod p) , a = mod(-3,p) $
-  - p = 115792089210356248762697446949407573530086143415290314195533631308867097853951
-  - r = 115792089210356248762697446949407573529996955224135760342422259061068512044369
-  - b = 0x 5ac635d8 aa3a93e7 b3ebbd55 769886bc 651d06b0 cc53b0f6 3bce3c3e 27d2604b
+受管泛洪用 `k2(NetKey, 0x00)`，定向转发场景中的定向安全材料用 `k2(NetKey, 0x02)`。网络层保护的是 DST 与 TransportPDU，另有独立的头部混淆处理。采用哪组凭据由协议栈根据实际传输路径决定。
 
-- BTM_ECDH_P256_CMAC_AES128_AES_CCM:
-  ConfirmationSalt = s1([配网邀请 : 1 Byte][入网配置 : 11 Byte][开始配网 : 5 Byte][本地配网公钥 : 64 Byte][设备配网公钥 : 64 Byte])
+配网时，CMAC 方案用 s1 处理 ConfirmationInputs，HMAC 方案用 s2。ProvisioningSalt 则统一由 s1 处理按顺序拼接的 ConfirmationSalt、配网器随机数、设备随机数。会话密钥对应 k1 的 `prsk` 标签，会话 Nonce 对应 `prsn` 标签，并且只取结果的低 13 字节。会话 Nonce 不使用下一张表的网络层字段。
 
-- BTM_ECDH_P256_HMAC_SHA256_AES_CCM
-  ConfirmationSalt = s2([配网邀请 : 1 Byte][入网配置 : 11 Byte][开始配网 : 5 Byte][本地配网公钥 : 64 Byte][设备配网公钥 : 64 Byte])
+### 五种 13 字节 Nonce
 
-3.2.3-2 Public Key / 公钥
+字段括号内为字节数。Pad 表示填零。
 
-|数值(Byte)|描述|
-|---|---|
-|0x00|没有可用的OOB公钥|
-|0x01|有可用的OOB公钥|
-|0x02-0xFF|保留|
+| 类型 | 第一个字节之后的 12 字节 | 场景 |
+| --- | --- | --- |
+| `00` Network | CTL/TTL(1)、SEQ(3)、SRC(2)、Pad(2)、IV Index(4) | 网络消息 |
+| `01` Application | ASZMIC/Pad(1)、SEQ(3)、SRC(2)、DST(2)、IV Index(4) | 使用 AppKey 的上层传输 |
+| `02` Device | 与 Application 的字段布局相同 | 使用 DevKey 的上层传输 |
+| `03` Proxy | Pad(1)、SEQ(3)、SRC(2)、Pad(2)、IV Index(4) | 代理配置 |
+| `04` Proxy Solicitation | Pad(1)、SSEQ(3)、SSRC(2)、Pad(6) | 代理请求 |
 
-3.2.3-3 Authentication Method / 认证方法
+ASZMIC 占最高 1 位，其余 7 位填零。对分段 Access 消息，ASZMIC 取自 SZMIC，SEQ 取 SeqAuth 的低 24 位。不能随意用最后到达的那一段的 SEQ 代替它。
 
-|数值(Byte)|名称|描述|
-|---|---|---|
-|0x00|Authentication with No OOB|没有可用的OOB认证|
-|0x01|Authentication with Static OOB|使用静态OOB认证|
-|0x02|Authentication with Output OOB|使用输出OOB认证|
-|0x03|Authentication with Input OOB|使用输入OOB认证|
-|0x04-0xFF|Prohibited|禁用|
+## 8. 配网失败时，先看最后一次成功的动作
 
-3.2.3-4 Authentication Action / 认证操作
+如果没收到任何响应，先核对承载、通知配置、SAR 完整性和超时，再看应用状态机。只有收到 `09 xx` 形式的配网协议消息时，第二字节才按下面的 Failed 错误表解释。
 
-参考 <font color="#55AA00" >3.2.2-6</font> Input/Ouput OOB Action / 输入输出OOB的操作。
-与该章节一样。
+| 错误码 | 含义 | 首先核对 |
+| --- | --- | --- |
+| `01` | 无法识别 PDU | 是否把 Proxy 头当成了配网类型 |
+| `02` | 格式错误 | 类型对应的参数长度、选定算法和能力位图 |
+| `03` | 消息顺序错误 | 是否重复启动、遗漏了输入完成事件或沿用旧会话 |
+| `04` | 确认未通过 | 停止本次配网，核对 OOB 输入和双方选择的认证方法 |
+| `05` | 资源不足 | 会话槽、缓冲区及持久化空间 |
+| `06` | 配网数据校验或解密失败 | 停止本次配网，核对分段完整性和会话生命周期 |
+| `07` | 意外错误 | 保存双方状态及发生时间，排查设备复位 |
+| `08` | 无法分配地址 | 单播范围是否足够容纳全部连续元素 |
+| `09` | 配网数据不合法 | 索引、标志和地址字段是否符合约束 |
 
-3.2.3-5 Authentication Size / 认证大小
-
-参考 <font color="#55AA00" >3.2.2-5</font> Output/Input OOB Size OOB / 输入输出OOB的最大长度。
-与该章节一样。
-
-###### 3.2.4 Provisioning Public Key / 配网公共钥匙
-
-配网设备发送一个配网公共钥匙PDU，发送用于ECDH计算的公钥。
-
-|名称|大小|描述|
-|---|---|---|
-|Public Key X|32 Byte|P-256椭圆曲线公钥的X分量|
-|public Key Y|32 Byte|P-256椭圆曲线公钥的Y分量|
-
-###### 3.2.5 Provisioning Input Complete / 配网输入完成
-
-无参数
-
-###### 3.2.6 Provisioning Confirmation / 配网确认
-
-配网设备或入网设备向其对等方发送配网确认PDU，以确认到目前为止交换的值，包括OOB认证值和尚未交换的随机数。
-
-|名称|大小|描述|
-|---|---|---|
-|Confirmtion|16 / 32 Byte|到目前为止交换的值包括OOB信息等验证值|
-
-Confirmtion中的数据格式：[配网邀请 : 1 Byte][入网配置 : 11 Byte][开始配网 : 5 Byte][本地配网公钥 : 64 Byte][设备配网公钥 : 64 Byte]
-
-###### 3.2.7 Provisioning Random / 配网随机数
-
-配网设备或入网设备发送配网随机数PDU，以使其对等设备能够验证确认信息。
-
-|名称|大小|描述|
-|---|---|---|
-|Random|16 / 32 Byte|确认最后的输入|
-
-###### 3.2.8 Provisioning Data / 配网数据
-
-配网设备发送一个配网数据PDU，以向入网设备提供配置数据。
-
-|名称|大小|描述|
-|---|---|---|
-|Encrypted Provisioning Data|25 Byte|经过加密和认证的网络密钥、NetKey索引、密钥刷新标志、IV更新标志、IV索引的当前值和主元素的单播地址。|
-|Provisioning Data MIC|8 Byte|PDU完整性校验|
-
-3.2.8-1 Provisioning Data/配网数据格式
-
-|名称|大小|描述|
-|---|---|---|
-|Network Key|16 Byte|网络密钥|
-|Key Index|2 Byte|密钥序号|
-|Flags|1 Byte|标志掩码|
-|IV Index|4 Byte|IV Index的当前值|
-|Unicast Address|2 Byte|主元素的单播地址|
-
-Flags数据：
-Key Refresh (bit 0)：0 - Phase0 | 1 - Phase2
-IV Update (bit 1)：0 - 常规操作 | 1 - 正在经行VI更新
-0xFD：保留
-
-3.2.8-2 消息认证
-
-Salt = s1(ConfirmationSalt || RandomProvisioner || RandomDevice)  
-SessionKey = k1(ECDHSecret,Salt,"prsk")  
-SessionNonce = K1(ECDHSecret, Salt,"prsn")  
-
-ProvisioningData = NetWorkKey || KeyIndex || Flags || IVIndex || Unicast Address
-
-$Encrypted = AES-CCM_{SessoinKey}(SessionNonce,ProvisiongData)$
-
-###### 3.2.9 Provisioning Complete / 配网完成
-
-无参数
-
-###### 3.2.10 Provisioning Failed / 配网失败
-
-|名称|大小|描述|
-|---|---|---|
-|Error Code|1 Byte|这表示入网设备在配置协议中遇到的特定错误|
-
-3.2.10-1 Provisioning Error Code / 配网错误代码
-
-|名称|大小|描述|
-|---|---|---|
-|0x00|Prohibited|禁止|
-|0x01|Invalid PDU|设备无法识别配网协议 PDU|
-|0x02|Invalid Format|协议 PDU 的参数超出预期值或 PDU 的长度与预期不同|
-|0x03|Unexpected PDU|当前配网步骤中不期望收到的 PDU|
-|0x04|Confirmation Failed|计算的确认值未成功验证|
-|0x05|Out of Resources|由于设备资源不足，无法继续配网协议|
-|0x06|Decryption Failed|数据块未成功解密|
-|0x07|Unexpected Error|发生了可能无法恢复的意外错误|
-|0x08|Cannot AssignAddresses|设备无法为所有元素分配连续的单播地址|
-|0x09|Invalid Data|数据块包含了一些由于一般约束条件而无法接受的值|
-|0x09–0xFF|RFU|保留供将来使用|
-
-###### 3.2.11 Provisioning Record Request / 配置记录请求
-
-配网设备发送一个配置记录请求PDU，以请求配置记录片段（配置记录的一部分）
-
-|名称|大小|描述|
-|---|---|---|
-|Record ID|2 Byte|表示所请求的配置记录的ID|
-|Fragment Offset|2 Byte|请求的配置记录数据中的起始偏移量|
-|Fragment Maximun Size|2 Byte|配网设备可以接收的配置记录片段的最大大小|
-
-###### 3.2.12 Provisioning Record Response / 配网记录响应
-
-|名称|大小|描述|
-|---|---|---|
-|Stattus|1 Byte|表示请求是否已成功处理|
-|Record ID|2 Byte|表示在响应中发送的数据片段的配网记录|
-|Fragment Offset|2 Byte|配网记录数据中数据片段的起始偏移量|
-|Total Length|2 Byte|配网记录数据中总长度|
-|Data|N Byte|配网记录中数据段|
-
-3.2.11-1 Status Code / 状态代码
-
-|代码|描述|
-|---|---|
-|0x00|Sucess / 成功|
-|0x01|Requested Record Is Not Present / 请求记录不存在|
-|0x02|Requested Offset Is Out Of Bounds / 请求的偏移量超出界限|
-|0x03-0xFF|RFU / 保留|
-
-###### 3.2.13 Provisioning Records Get / 配网记录获取
-
-无参数
-
-###### 3.2.14 Provisioning Records List / 配网记录列表
-
-|名称|大小|描述|
-|---|---|---|
-|Provisioning Extensions|2 Byte|位掩码，指示配置设备支持的配置扩展|
-|Records Lists|Variable|存储在配置体上的配置记录的记录ID列表|
-
-3.2.14-1 Provisioning Extensins / 配置设备支持的配置扩展
-
-|Bits|描述|
-|---|---|
-|0-15|保留|
-
-
-******
-
-##### 3.3 配网流程
-
-###### 3.3.1 配网邀请：
-
-1.1. 发送[配网邀请指令]：0x03 00 05
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x00：
-    - 邀请设备加入mesh网络
-    - 参考：<font color="#55AA00" >3.2</font>
-  - 0x05：
-    - 提示持续时间为5s
-    - 参考：<font color="#55AA00" >3.2.1</font>
-  
-1.2. 返回[配网能力]数据：0x03 01 01 0001 00 00 00 00 00 00 00 00
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x01：
-    - 入网配置
-    - 参考：<font color="#55AA00" >3.2</font>
-  - 0x01 0001 00 00 00 00 00 00 00 00：
-    - 参考：<font color="#55AA00" >3.2.2</font>
-    - 0x01:   节点元素数量 1
-    - 0x0001: 加密算法 - BTM_ECDH_P256_CMAC_AES128_AES_CCM
-    - 0x00：  公钥类型 - 没有可用的公钥OOB信息
-    - 0x00：  可用的静态OOB信息 - 没有
-    - 0x00：  输出OOB大小 - 0
-    - 0x00：  支持的输出OOB操作 - 没有
-    - 0x00：  输入OOB大小 - 0
-    - 0x00：  支持的输入OOB操作 - 没有
-
-###### 3.3.2 配网开始：
-
-2.1 配网设备发送[配网开始]指令：0x03 02 00 00 00 00 00
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x02
-    - 配网开始
-    - 参考：<font color="#55AA00" >3.2</font>
-  - 0x00 00 00 00 00
-    - 参考：<font color="#55AA00" >3.2.3</font>
-    - 0x00：加密算法 - BTM_ECDH_P256_CMAC_AES128_AES_CCM
-    - 0x00：可用的OOB公钥 - 没有 
-    - 0x00：OOB认证方法 - 没有
-    - 0x00：OOB操作 - 没有
-    - 0x00：OOB大小 - 0
-
-2.2 配网设备发送[配网公钥]指令：0x03 0x03 x0[32 Byte] y0[32 Byte]
-  - 一共66个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x03：
-    - 配网公钥指令
-    - <font color="#55AA00" >3.2</font>
-  - 0x x0[32 Byte] y0[32 Byte]
-    - 参考：<font color="#55AA00" >3.2.4</font>
-    - x0[32 Byte]：P-256椭圆曲线公钥的X分量
-    - y0[32 Byte]：P-256椭圆曲线公钥的y分量
-
-2.3 入网设备返回[配网公钥]数据：0x03 0x03 x1[32 Byte] y1[32 Byte]
-  - 一共66个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x03：
-    - 配网公钥指令
-    - <font color="#55AA00" >3.2</font>
-  - 0x x1[32 Byte] y1[32 Byte]
-    - 参考：<font color="#55AA00" >3.2.4</font>
-    - x1[32 Byte]：P-256椭圆曲线公钥的X分量
-    - y1[32 Byte]：P-256椭圆曲线公钥的y分量
-
-###### 3.3.3 身份认证
-
-3.1 配网设备发送[配网确认]指令：0x03 05 v0[32 Byte]
-  - 一共34个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x05：
-    - 配网确认指令
-    - <font color="#55AA00" >3.2</font>
-  - 0x v0[32 Byte]
-    - 参考：<font color="#55AA00" >3.2.6</font>
-    - v0[32 Byte]：*05* 01 0001 00 00 00 00 00 00 00 00 *00 00 00 00 00* x0 y0 x1 y1
-
-3.2 入网设备发送[配网确认]指令：0x03 05 v1[32 Byte]
-  - 一共34个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x05：
-    - 配网确认指令
-    - <font color="#55AA00" >3.2</font>
-  - 0x v1[32 Byte]
-    - 参考：<font color="#55AA00" >3.2.6</font>
-    - v1[32 Byte]：*05* 01 0001 00 00 00 00 00 00 00 00 *00 00 00 00 00* x0 y0 x1 y1
-
-
-3.3 配网设备发送[配网随机数]指令：0x03 06 v2[32 Byte]
-  - 一共34个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x06：
-    - 配网随机数指令
-    - <font color="#55AA00" >3.2</font>
-  - 0x v2[32 Byte]
-    - 参考：<font color="#55AA00" >3.2.7</font>
-    - v2[32 Byte]：随机数
-
-
-3.3 入网设备发送[配网随机数]指令：0x03 06 v3[32 Byte]
-  - 一共34个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x06：
-    - 配网随机数指令
-    - <font color="#55AA00" >3.2</font>
-  - 0x v3[32 Byte]
-    - 参考：<font color="#55AA00" >3.2.7</font>
-    - v3[32 Byte]：随机数
-
-###### 3.3.4 配网数据
-
-4.1 配网设备发送[配网数据]指令：0x03 07 nk[16 Byte] ki[2 Byte] f[1 Byte] ii[4 Byte] ua[2 Byte] d[8 Byte]
-  - 一共37个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x07：
-    - 配网数据指令
-    - <font color="#55AA00" >3.2</font>
-  - 0x nk[16 Byte] ki[2 Byte] f[1 Byte] ii[4 Byte] ua[2 Byte] d[8 Byte]
-    - 参考：<font color="#55AA00" >3.2.8</font>
-    - nk[16 Byte]：网络密匙
-    - ki[2 Byte]: 密匙序列号
-    - f[1 Byte]：标志掩码
-    - ii[4 Byte]：IV Index 值
-    - ua[2 Byte]: 单播地址
-    - d[8 Byte]: 完整性校验数据
-
-4.2 入网设备发送[配网完成]指令：0x03 08
-  - 一共34个Byte
-  - 0x03：
-    - 配网PDU
-    - 参考：<font color="#55AA00" >3.1</font>
-  - 0x08：
-    - 配网完成指令
-    - <font color="#55AA00" >3.2</font>
-
-******
-
-#### 2. 配网后
-
-##### 2.1 Network PDU
-
-|名称|大小|描述|
-|---|---|---|
-|IVI|1 bit|IV指数最低有效位|
-|NID|7 bit|来自NetKey的值，用于标识用于保护该PDU的EncryptionKey和PrivacyKey|
-|CTL|1 bit|网络控制表示|
-|TTL|7 bit|可转发次数|
-|SEQ|3 byte|序列号|
-|SRC|2 byte|源地址|
-|DST|2 byte|目标地址|
-|TransportPDU|1byte - 16 byte|传输协议数据单元|
-|NetMIC|4 byte 或 8 byte|网络消息完整性检查|
-
-###### 2.1.1 CTL
-
-用来确定网络PDU是传输控制消息还是访问消息的一部分。
-  - 0x00 : Access Message / NetMIC Size = 4 byte
-  - 0x01 : Transport Control Message / NetMIC Size = 8 byte
-
-###### 2.1.2 TTL
-
-|值|说明|
-|---|---|
-|0|网络PDU没有被转发，也不会被转发|
-|1|网络PDU已被转发，不会被转发|
-|2-126|网络PDU已中继或网络PDU未中继，网络PDU可以中继|
-|127|网络PDU没有被中继，可以被中继|
-
-###### 2.1.3 NetMIC
-
-NetMIC字段是一个32位或64位的字段(取决于CTL字段的值)，用来验证DST和TransportPDU字段没有改变。  
-当CTL字段的值为0时，NetMIC字段的大小为32位。当CTL字段的值为1时，NetMIC字段的大小为64位。  
-NetMIC字段值由发送或中继该network PDU的每个节点的网络层设置。  
-
-##### 2.2 Nonce
-
-|名称|值|描述|
-|---|---|---|
-|Network Nonce|0x00|与EncryptionKey一起用于网络身份验证和加密|
-|Application Nonce|0x01|与应用程序密钥一起使用，用于上层传输身份验证和加密|
-|Device Nonce|0x02|与设备密钥一起使用，用于上层传输认证和加密|
-|Proxy Nonce|0x03|与EncryptionKey一起使用，用于代理身份验证和加密|
-|Proxy Solicatation Nonce|0x04|与EncryptionKey一起使用，用于代理请求身份验证和加密|
-
-
-###### 2.2.1 Network Nonce
-
-###### 2.2.2 Application Nonce
-
-###### 2.2.3 Device Nonce
-
-|名称|大小(Byte)|描述|
-|---|---|---|
-|Nonce Type|1|0x02|
-|ASZMIC and Pad|1||
-|SEQ|3|访问消息的序列号(分段消息上下文中SeqAuth的最低24位)|
-|SRC|2|源地址|
-|DST|2|目标地址|
-|IV Index|4|IV 序号|
-
-关于 ASZMIC and Pad
-
-|名称|大小(bit)|描述|
-|---|---|---|
-|ASZMIC|1|如果是分段访问消息，则为SZMIC字段值;对于所有其他消息格式，则为0|
-|Pad|7|0b0000000|
-
-
-###### 2.2.4 Proxy Nonce
-
-###### 2.2.4 Proxy Solicatation Nonce
-
-
-******
-
-### 参考链接
-
-1. PDF文件：[BLE Mesh Protocol1.1](https://www.bluetooth.org/DocMan/handlers/DownloadDoc.ashx?doc_id=574298)
-2. 网页：[Assigned Numbers](https://www.bluetooth.com/wp-content/uploads/Files/Specification/Assigned_Numbers.pdf?id=3)
-
-- END -
+一条够用的日志可以只写 `PB-GATT / Rx / Capabilities / 11 B / elements=2`。每个阶段记录方向、类型、参数长度、结果和时间，就能把「连上了却不亮」分成配网未完成、配置未完成和模型通信失败三类。

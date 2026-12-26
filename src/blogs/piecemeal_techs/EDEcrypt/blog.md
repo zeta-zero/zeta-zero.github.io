@@ -1,413 +1,144 @@
----
-title: 加密解密的相关资料
-series: techs
-modtime: 2023/11/28
----
+调试蓝牙 Mesh 配网时，手机和开发板明明都用了 P-256，算出的结果却对不上。我的第一步是把双方正在比较的数据写清楚。是在比公钥、原始共享秘密、派生密钥，还是在比消息认证码？这四项哪怕长度相同，含义也不同。
 
-## 1. ECDH - 匿名密匙互换协议
+## 配网过程中谁拿着什么
 
-ECDH全称是椭圆曲线迪菲-赫尔曼秘钥交换（Elliptic Curve Diffie–Hellman key Exchange），主要是用来在一个不安全的通道中建立起安全的共有加密资料，一般来说交换的都是私钥，这个密钥一般作为“对称加密”的密钥而被双方在后续数据传输中使用。
+ECDH 的全称是 Elliptic Curve Diffie-Hellman。双方各自生成密钥对，**只交换公钥，私钥留在本端**。各自验证对方公钥，再用自己的私钥和对方的公钥计算共享秘密。只有这一步还不能确认对方的身份，实际设备要完成协议要求的认证和确认流程。
 
-### 1.1 曲线类型
+| 数据 | 在 C# 里怎么找 | 联调时看什么 |
+|---|---|---|
+| 曲线 | `ECParameters.Curve` | P-256、secp256r1、prime256v1 是同一条曲线的常用名字 |
+| 公钥 | `ECParameters.Q.X` 和 `Q.Y` | 先核对编码和每段长度 |
+| 私钥 | `ECParameters.D` | 不传输，不写日志。只导出公钥时传 `false` |
+| ECDH 共享秘密 | `DeriveRawSecretAgreement` | 仅作为规定的派生流程输入，别当成最终业务密钥 |
+| 消息认证码 | 例如 AES-CMAC 输出 | 按协议规定的消息字节和密钥计算，不承担内容保密功能 |
 
-#### &nbsp;  1.1.1 NIST P-256 / prime256v1(ANSIX9.62) / secp256r1(SEGC)
+[Bluetooth SIG 的 Mesh Protocol](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/MshPRT_v1.1/out/en/index-en.html) 第 5.4.2 节给出了配网流程。对接时先确认协商使用的配网算法，再逐步对照该版本的样例数据。不要把通用库的默认派生结果填进 Mesh 的 `ECDHSecret` 字段。
 
-### 1.2 BLE MESH
+## 把三种公钥格式分开
 
-在BLE MESH中，使用的是P-256椭圆曲线。
+P-256 的 X、Y 各占 32 字节。前导零是定长编码的一部分。常见的三个表示如下。
 
-### 1.3 在编程语言中使用方式
+| 表示 | 内容 | 应该交给谁 |
+|---|---|---|
+| 原始坐标对 | 32 字节 X 加 32 字节 Y | 使用这种字段布局的协议，例如 Mesh 配网公钥字段 |
+| 未压缩点 | `04 ∥ X ∥ Y`，共 65 字节 | 支持未压缩点的接口 |
+| SubjectPublicKeyInfo | 额外包含算法和曲线等信息的 ASN.1 结构 | `ImportSubjectPublicKeyInfo` |
 
-#### &nbsp;  1.3.1 C\# - ECDiffieHellman
+如果确认拿到的是未压缩点，C# 的两个切片应是 `point[1..33]` 和 `point[33..65]`。区间不包含右端点。只有坐标时可以组装 `ECParameters`，指定命名曲线并设置 Q，再用平台的公钥导入接口处理。解析成功不等于身份已验证。
 
-在C\#中，ECDiffieHellman类实现了匿名密匙互换协议的功能，可以很方便的利用该类实现密匙互换。
+相关编码见 [RFC 5480 第 2.2 节](https://www.rfc-editor.org/rfc/rfc5480#section-2.2)。读到 PEM 文本时先区分公钥和证书，不能把整段文本当成坐标。
 
-##### 1.3.1 - 1. 创建一个 NIST P-256 的加解密方式，并获得X和Y值
+## .NET 接口速查
 
-```cs
+| 需求 | 选用的接口 | 注意事项 |
+|---|---|---|
+| 新建临时密钥对 | `ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256)` | 一次会话结束后释放实例 |
+| 查看公钥坐标 | `ExportParameters(false)` | 查看 Q，不需要导出 D |
+| 与另一端交换标准公钥 | `ExportSubjectPublicKeyInfo` 和 `ImportSubjectPublicKeyInfo` | 检查读入字节数、曲线及导入异常 |
+| 已有 EC 参数 | `ImportParameters` | 接收参数结构，不能传 PEM 字符串 |
+| 协议指定了后续派生步骤 | `DeriveRawSecretAgreement` | 检查目标运行时和平台是否支持 |
+| 通用的哈希派生示例 | `DeriveKeyFromHash` | 双方应约定相同的哈希和附加数据 |
+| 带 HMAC 的派生 | `DeriveKeyFromHmac` | 参数跟随协议，不能与上一行互换 |
+
+使用 Bouncy Castle 处理旧项目时，先区分 `ECPublicKeyParameters`、`ECPrivateKeyParameters` 和编码后的字节。若库返回的是整数，转无符号字节数组后可能丢掉前导零，按协议恢复定长表示再做互操作比较。优先使用 [BouncyCastle.Cryptography](https://www.nuget.org/packages/BouncyCastle.Cryptography/)，避免在同一个项目同时引用多个提供相同命名空间的包。
+
+## 一次跑通两组独立自测
+
+第一组在一个进程里创建两端，交换 SPKI 公钥，确认 .NET 的 SHA-256 派生结果一致。第二组独立使用 [RFC 4493 第 4 节](https://www.rfc-editor.org/rfc/rfc4493#section-4) 的公开向量核对 AES-CMAC。这里没有实现完整的 Mesh 配网，也不输出会话秘密。
+
+使用 .NET 10 控制台项目，在空目录执行下面的命令。示例固定了本次验证使用的库版本。
+
+```bash
+dotnet new console -n Interop -f net10.0
+cd Interop
+dotnet add package BouncyCastle.Cryptography --version 2.7.0
+```
+
+用下面的内容替换 `Program.cs`，然后执行 `dotnet run`。
+
+```csharp
+using System;
 using System.Security.Cryptography;
+using Org.BouncyCastle.Crypto.Engines;
+using Org.BouncyCastle.Crypto.Macs;
+using Org.BouncyCastle.Crypto.Parameters;
 
-public void demo1(){
-    using(ECDiffieHellman ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256)){
-        ECParameters param = content.ExportParameters(false);
-        Console.WriteLine(BitConverter.ToString(parameters.Q.X),BitConverter.ToString(parameters.Q.Y));
+static ECDiffieHellman ReadPeer(byte[] spki)
+{
+    var peer = ECDiffieHellman.Create();
+    try
+    {
+        peer.ImportSubjectPublicKeyInfo(spki, out int consumed);
+        var curve = peer.ExportParameters(false).Curve;
+        if (consumed != spki.Length ||
+            curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value)
+            throw new CryptographicException("Expected one P-256 public key");
+        return peer;
+    }
+    catch
+    {
+        peer.Dispose();
+        throw;
     }
 }
-    
-```
 
-1.1 ECDiffieHellman 类
-
-1.1.1 基本属性
-
-|属性|描述|
-|---|---|
-|KeyExchangeAlgorithm|密钥交换算法的名称|
-|KeySize|密钥交换算法的名称|
-|LegalKeySizes|非对称算法支持的密钥大小|
-|PublicKey|当前椭圆曲线 Diffie-Hellman (ECDH) 实例正在使用的公钥|
-|SignatureAlgorithm|签名算法的名称|
-
-KeyExchangeAlgorithm
-  - string：密钥交换算法的名称
-
-KeySize 
-  - Int32：非对称算法所用密钥模块的大小
-
-LegalKeySizes
-  - KeySizes[]：非对称算法支持的密钥大小
-
-PublicKey
-  - ExportExplicitParameters()：导出 ECCurve 对象的显式 ECParameters
-  - ExportParameters()：导出 ECCurve 对象的已命名或显式 ECParameters
-  - ExportSubjectPublicKeyInfo()：导出 X.509 SubjectPublicKeyInfo 格式的当前密钥
-
-SignatureAlgorithm
-  - String：签名算法，总是为 null。
-
-1.1.2 基本方法
-
-|属性|描述|
-|---|---|
-|Clear()|释放 AsymmetricAlgorithm 类使用的所有资源|
-|Create(...)|创建椭圆曲线 Diffie-Hellman (ECDH) 算法的默认实现的一个新实例|
-|DeriveKeyFromHash(...)|使用指定的哈希算法执行密钥派生|
-|DeriveKeyFromHmac(...)|使用指定的 HMAC（基于哈希的消息验证代码）算法执行密钥派生|
-|DeriveKeyMaterial(ECDiffieHellmanPublicKey)|对共享机密执行密钥派生|
-|DeriveKeyTls<br>(ECDiffieHellmanPublicKey, Byte[], Byte[])|使用 TLS（传输层安全性）1.1 PRF（伪随机函数）执行密钥派生|
-|Dispose(...)|释放 AsymmetricAlgorithm 类的当前实例所使用的所有资源|
-|Equals(Object)|确定指定对象是否等于当前对象|
-|ExportECPrivateKey()|以 ECPrivateKey 格式导出当前密钥|
-|ExportECPrivateKeyPem()|以 ECPrivateKey 格式导出当前密钥（PEM 编码）|
-|ExportEncryptedPkcs8PrivateKey(...)|使用基于字节的密码以 PKCS#8 EncryptedPrivateKeyInfo 格式导出当前密钥|
-|ExportEncryptedPkcs8PrivateKeyPem(...)|使用基于字节的密码（PEM 编码）导出 PKCS#8 EncryptedPrivateKeyInfo 格式的当前密钥|
-|ExportExplicitParameters(...)|导出 ECCurve 的显式 ECParameters|
-|ExportParameters(...)|导出 ECCurve 的命名或显式 ECParameters 。 如果曲线具有名称，则 Curve 属性将包含命名曲线参数，否则将包含显式参数|
-|ExportPkcs8PrivateKey()|以 PKCS#8 PrivateKeyInfo 格式导出当前密钥|
-|ExportPkcs8PrivateKeyPem()|导出 PKCS#8 PrivateKeyInfo 格式（PEM 编码）的当前密钥|
-|ExportSubjectPublicKeyInfo()|以 X.509 SubjectPublicKeyInfo 格式导出当前密钥的公钥部分|
-|ExportSubjectPublicKeyInfoPem()|以 X.509 SubjectPublicKeyInfo 格式（PEM 编码）导出当前密钥的公钥部分|
-|FromXmlString(String)|用于重新构造 AsymmetricAlgorithm 对象|
-|GenerateKey(ECCurve)|指定的曲线生成新的公钥/私钥对|
-|GetHashCode()|作为默认哈希函数|
-|ImportECPrivateKey(ReadOnlySpan\<Byte\>, Int32)|从 ECPrivateKey 结构中导入公共/私有密钥对，替换此对象的密钥|
-|ImportEncryptedPkcs8PrivateKey(...)|使用基于字节的密码解密之后，从 PKCS#8 EncryptedPrivateKeyInfo 结构中导入公/私钥对，以替换此对象的密钥|
-|ImportFromEncryptedPem(...)|导入已加密的 RFC 7468 PEM 编码的私钥，替换此对象的密钥|
-|ImportFromPem(ReadOnlySpan\<Char\>)|导入 RFC 7468 PEM 编码的密钥，替换此对象的密钥|
-|ImportParameters(ECParameters)|导入 RFC 7468 PEM 编码的密钥，替换此对象的密钥|
-|ImportPkcs8PrivateKey<br>(ReadOnlySpan\<Byte\>, Int32)|解密后，从 PKCS#8 PrivateKeyInfo 结构中导入公/私钥对，以替换此对象的密钥|
-|ImportSubjectPublicKeyInfo<br>(ReadOnlySpan\<Byte\>, Int32)|解密后从 X.509 SubjectPublicKeyInfo 结构导入公钥，替换此对象的密钥|
-|ToXmlString(Boolean)|转化为xml字符串|
-|TryExportECPrivateKey(Span\<Byte\>, Int32)|尝试以 ECPrivateKey 格式将当前密钥导入所提供的缓冲区|
-|TryExportECPrivateKeyPem(Span\<Char\>, Int32)|尝试将 PEM 编码的 ECPrivateKey 格式的当前密钥导出到提供的缓冲区中|
-|TryExportEncryptedPkcs8PrivateKey(...)|尝试将 PEM 编码的 ECPrivateKey 格式的当前密钥导出到提供的缓冲区中|
-|TryExportEncryptedPkcs8PrivateKeyPem(...)|尝试使用基于字节的密码（PEM 编码）导出 PKCS#8 EncryptedPrivateKeyInfo 格式的当前密钥|
-|TryExportPkcs8PrivateKey(Span\<Byte\>, Int32)|尝试以 PKCS#8 PrivateKeyInfo 格式将当前密钥导出到所提供的缓冲区|
-|TryExportPkcs8PrivateKeyPem(Span\<Char\>, Int32)|尝试将 PEM 编码 PKCS#8 PrivateKeyInfo 格式的当前密钥导出到提供的缓冲区中|
-|TryExportSubjectPublicKeyInfo(Span\<Byte\>, Int32)|尝试以 X.509 SubjectPublicKeyInfo 格式将当前密钥导出到所提供的缓冲区|
-|TryExportSubjectPublicKeyInfoPem(Span\<Char\>, Int32)|尝试以 X.509 SubjectPublicKeyInfo 格式将当前密钥导出到所提供的缓冲区|
-
-1.2 ECCurve 结构体
-
-1.2.1 结构体字段
-
-|属性|描述|
-|---|---|
-|A|显式曲线的第 1 个系数。 Weierstrass、Montgomery 和 Twisted Edwards 短曲线的|
-|B|显式曲线的第 2 个系数。 对于 short Weierstrass 曲线，为 B；对于 Twisted Edwards 曲线，为 d|
-|Cofactor|曲线的余因子|
-|CurveType|确定 ECCurve 对象的组成|
-|G|确定 ECCurve 对象的组成|
-|Hash|哈希算法的名称，此算法用于根据 ANSI X9.62 生成算法从 Seed 生成曲线系数（A 和 B）。 仅适用于显式曲线|
-|Order|曲线的顺序。 仅适用于显式曲线|
-|Polynomial|多项式曲线。 仅适用于特征 2 曲线|
-|Prime|指定基本字段的素数。 仅适用于素数曲线|
-|Seed|ANSI X9.62 生成算法下系数生成的种子值。 仅适用于显式曲线|
-
-A 参数
-  - byte[]：显式曲线的第 1 个系数
-
-B 参数
-  - byte[]：显式曲线的第 2 个系数
-
-Cofactor 参数
-  - byte[]：曲线的余因子
-
-CurveType 参数
-  - Implicit：没有解释曲线数据。 假定调用方了解曲线
-  - PrimeShortWeierstrass：曲线参数表示素数曲线，素数字段 P 中的公式为 y^2 = x^3 + A*x + B
-  - PrimeTwistedEdwards：曲线参数表示素数曲线，素数字段 P 中的公式为 A*x^2 + y^2 = 1 + B*x^2*y^2
-  - PrimeMontgomery：曲线参数表示素数曲线，素数字段 P 中的公式为 A*x^2 + y^2 = 1 + B*x^2*y^2
-  - Characteristic2：曲线参数表示特征 2 曲线
-  - Named：曲线参数表示已命名曲线
-
-G 参数
-  - ECPoint
-    - X： X 坐标
-    - Y： Y 坐标
-
-Hash 参数
-  - [HashAlgorithmName](https://learn.microsoft.com/zh-cn/dotnet/api/system.security.cryptography.hashalgorithmname?view=net-7.0)：哈希算法的名称
-
-Order 参数
-  - byte[]：曲线的顺序
-
-Polynomial 参数
-  - byte[]：多项式曲线。 仅适用于特征 2 曲线
-
-Prime 参数
-  - byte[]：指定基本字段的素数。 仅适用于素数曲线
-
-Seed 参数
-  - byte[]：ANSI X9.62 生成算法下系数生成的种子值。 仅适用于显式曲线
-
-
-1.2.2 属性
-
-|属性|描述|
-|---|---|
-|IsCharacteristic2|指示曲线类型是否指示显式特征 2 曲线|
-|IsExplicit|指示曲线类型是否指示显式曲线（素数曲线或特征 2 曲线）|
-|IsNamed|指示曲线类型是否指示已命名曲线|
-|IsPrime|指示曲线类型是否指示显式素数曲线|
-|Oid|获取已命名曲线的标识符|
-|NamedCurves|曲线名字的集合|
-
-IsCharacteristic2 参数
-  - true：该曲线是显式特征 2 曲线
-  - false：该曲线是已命名特征 2、素数或隐式曲线
-
-IsExplicit 参数
-  - true：显式曲线（素数曲线或特征 2 曲线）
-  - false：已命名或隐式曲线
-
-IsNamed 参数
-  - true：命名曲线
-  - false：是隐式或显式曲线
-
-IsPrime 参数
-  - true：显式素数曲线
-  - false：已命名素数、特征 2 或隐式曲线
-
-Oid 参数
-  - [Oid](https://learn.microsoft.com/zh-cn/dotnet/api/system.security.cryptography.oid?view=net-7.0)：加密对象标识符
-
-NamedCurves 参数 静态
-  - brainpoolP160r1
-  - brainpoolP160t1
-  - brainpoolP192r1
-  - brainpoolP192t1
-  - brainpoolP224r1
-  - brainpoolP224t1
-  - brainpoolP256r1
-  - brainpoolP256t1
-  - brainpoolP320r1
-  - brainpoolP320t1
-  - brainpoolP384r1
-  - brainpoolP384t1
-  - brainpoolP512r1
-  - brainpoolP512t1
-  - nistP256
-  - nistP384
-  - nistP521
-
-1.2.3 方法
-
-|属性|描述|
-|---|---|
-|CreateFromFriendlyName(String)|使用标识符的指定友好名称创建命名的曲线|
-|CreateFromOid(Oid)|使用指定的 Oid 对象创建已命名曲线|
-|CreateFromValue(String)|使用指定的标识符点分十进制表示形式创建已命名曲线|
-|Validate()|验证当前曲线的完整性。 如果结构无效，将引发 CryptographicException 异常|
-
-1.3 ECParameters 结构体
-
-1.3.1 字段
-
-|属性|描述|
-|---|---|
-|Curve|表示与公钥 (Q) 和可选私钥 (D) 相关联的曲线|
-|D|表示椭圆曲线加密 (ECC) 算法的私钥 D（保存为大端格式）|
-|Q|表示椭圆曲线加密 (ECC) 算法的公钥 Q|
-
-Curve 参数
-  - ECCurve：表示与公钥 (Q) 和可选私钥 (D) 相关联的曲线 > 参考 1.2
-
-D 参数
-  - byte[]：椭圆曲线加密 (ECC) 算法的私钥 D（保存为大端格式）
-
-Q 参数
-  - ECPoint：
-    - X： X 坐标
-    - Y： Y 坐标
-
-1.3.2 方法
-
-|属性|描述|
-|---|---|
-|Validate()|验证当前对象|
-
-
-
-#### &nbsp;  1.3.2 C\# - BouncyCastle
-
-
-在C\#中，使用BouncyCastle第三方库实现匿名密匙互换协议的功能，可以很方便的利用该类实现密匙互换。
-
-通过 NuGet 包管理器安装 Portable.BouncyCastle 第三方库
-
-##### 1.3.2 - 1. 创建一个 NIST P-256 实例
-
-1. 使用到的类。
-
-```cs
-using Org.BouncyCastle.Crypto;
-using Org.BouncyCastle.Crypto.EC;
-using Org.BouncyCastle.Security;
-```
-
-2. 创建实例
-
-```cs
-// 创建ECDH实例
-IAsymmetricCipherKeyPairGenerator localkeygen = GeneratorUtilities.GetKeyPairGenerator("ECDH");
-// 设置ECDH参数
-ECDomainParameters ecParams = new ECDomainParameters(ECNamedCurveTable.GetByName("secp256r1"));
-ECKeyGenerationParameters localkeygenparam = new ECKeyGenerationParameters(ecParams, new SecureRandom());
-
-localkeygen.Init(localkeygenparam);
-AsymmetricCipherKeyPair localkeypair = localkeygen.GenerateKeyPair();
-```
-
-3. 导出公匙
-
-```cs
-byte[] key = SubjectPublicKeyInfoFactory.CreateSubjectPublicKeyInfo(localkeypair.Public).PublicKeyData.GetBytes();
-byte[] x_key = key[1..32];
-byte[] y_key = key[33..];
-```
-
-4. 通过 byte[] 或 string 创建对接设备的公钥实例
-
-```cs
-private static ECPublicKeyParameters GetECPublicKey(byte[] _x, byte[] _y)
+static byte[] Cmac(byte[] key, byte[] data)
 {
-    X9ECParameters x9ecp = ECNamedCurveTable.GetByName("secp256r1");
-    Org.BouncyCastle.Math.EC.ECCurve curve = x9ecp.Curve;
-    Org.BouncyCastle.Math.EC.ECPoint point = curve.CreatePoint(new Org.BouncyCastle.Math.BigInteger(1,_x), 
-                                                               new Org.BouncyCastle.Math.BigInteger(1,_y));
-    return new ECPublicKeyParameters("ECDH", point, new ECDomainParameters(x9ecp));
+    var mac = new CMac(new AesEngine());
+    mac.Init(new KeyParameter(key));
+    mac.BlockUpdate(data, 0, data.Length);
+    var output = new byte[mac.GetMacSize()];
+    mac.DoFinal(output, 0);
+    return output;
 }
-private static ECPublicKeyParameters GetECPublicKey(string _x, string _y)
+
+using var a = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+using var b = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+using var pubA = ReadPeer(a.ExportSubjectPublicKeyInfo());
+using var pubB = ReadPeer(b.ExportSubjectPublicKeyInfo());
+using var aKey = pubA.PublicKey;
+using var bKey = pubB.PublicKey;
+var left = a.DeriveKeyFromHash(bKey, HashAlgorithmName.SHA256);
+var right = b.DeriveKeyFromHash(aKey, HashAlgorithmName.SHA256);
+try
 {
-    X9ECParameters x9ecp = ECNamedCurveTable.GetByName("secp256r1");
-    Org.BouncyCastle.Math.EC.ECCurve curve = x9ecp.Curve;
-    Org.BouncyCastle.Math.EC.ECPoint point = curve.CreatePoint(new Org.BouncyCastle.Math.BigInteger(_x),
-                                                               new Org.BouncyCastle.Math.BigInteger(_y));
-    return new ECPublicKeyParameters("ECDH", point, new ECDomainParameters(x9ecp));
+    Console.WriteLine("ECDH match: " +
+        CryptographicOperations.FixedTimeEquals(left, right));
+}
+finally
+{
+    CryptographicOperations.ZeroMemory(left);
+    CryptographicOperations.ZeroMemory(right);
+}
+
+// RFC 4493 公开测试向量。只用于自测。
+var key = Convert.FromHexString("2b7e151628aed2a6abf7158809cf4f3c");
+var msg = Convert.FromHexString("6bc1bee22e409f96e93d7e117393172a");
+var tests = new[] {
+    (Array.Empty<byte>(), "bb1d6929e95937287fa37d129b756746"),
+    (msg, "070a16b46b4d4144f79bdd9dd04a287c")
+};
+foreach (var (data, hex) in tests)
+{
+    bool ok = CryptographicOperations.FixedTimeEquals(
+        Cmac(key, data), Convert.FromHexString(hex));
+    Console.WriteLine($"CMAC {data.Length} bytes: {ok}");
 }
 ```
 
-5. 计算出共享密匙
+预期输出如下。
 
-```cs
-byte[] publickeyx = new byte[16];
-byte[] publickeyy = new byte[16];
-
-IBasicAgreement agreementDevice = AgreementUtilities.GetBasicAgreement("ECDH");
-agreementDevice.Init(localkeypair,Private);
-byte[] sharekey = localkeygen.CalculateAgreement(GetECPublicKey(publickeyx,publickeyy)).ToByteArrayUnsigned();
+```text
+ECDH match: True
+CMAC 0 bytes: True
+CMAC 16 bytes: True
 ```
 
+选择空消息和刚好 16 字节的消息，是为了同时覆盖两种末块处理路径。传给库的是原始消息，无需自己补齐，空消息也不等于 16 个零字节。实际业务使用独立管理的密钥，不能复用测试向量里的公开常量。
 
-## 2. AES-CMAC 消息认证算法
+## 结果对不上时按这个顺序排查
 
-AES-CMAC可以用于验证消息的完整性和身份验证。它使用一个密钥来生成一个固定长度的标记，该标记可以用于验证消息的完整性。与其他消息认证码算法相比，CMAC更加安全，因为它可以抵御各种攻击，包括长度扩展攻击和碰撞攻击。但是，它的计算速度较慢。
-
-该算法在[RFC4493](https://www.rfc-editor.org/rfc/rfc4493)中有很好的描述。
-
-### 2.1 在编程语言中实现
-
-#### &nbsp;2.1.1 使用C#实现相关功能
-
-```cs
-using System.Security.Cryptography;
-
-byte[] encryptAES(byte[] key, byte[] iv, byte[] data)
-{
-    byte[] res = null;
-    using (MemoryStream ms = new MemoryStream()) {
-        Aes aesvalue = Aes.Create();
-
-        aesvalue.Mode = CipherMode.CBC;
-        aesvalue.Padding = PaddingMode.None;
-
-        using (CryptoStream cs = new CryptoStream(ms, aesvalue.CreateEncryptor(key, iv), CryptoStreamMode.Write)) {
-            cs.Write(data, 0, data.Length);
-            cs.FlushFinalBlock();
-
-            res = ms.ToArray();
-        }
-    }
-    return res;
-}
-
-byte[] moveRol(byte[] b)
-{
-    byte[] r = new byte[b.Length];
-    byte carry = 0;
-    for (int i = b.Length - 1; i >= 0; i--) {
-        ushort u = (ushort)(b[i] << 1);
-        r[i] = (byte)((u & 0xff) + carry);
-        carry = (byte)((u & 0xff00) >> 8);
-    }
-    return r;
-}
-
-byte[] calAESCMAC(byte[] key, byte[] data)
-{
-    // SubKey generation
-    // step 1, AES-128 with key K is applied to an all-zero input block.
-    byte[] L = encryptAES(key, new byte[16], new byte[16]);
-
-    // step 2, K1 is derived through the following operation:
-    byte[] FirstSubkey = moveRol(L); //If the most significant bit of L is equal to 0, K1 is the left-shift of L by 1 bit.
-    if ((L[0] & 0x80) == 0x80)
-        FirstSubkey[15] ^= 0x87; // Otherwise, K1 is the exclusive-OR of const_Rb and the left-shift of L by 1 bit.
-
-    // step 3, K2 is derived through the following operation:
-    byte[] SecondSubkey = moveRol(FirstSubkey); // If the most significant bit of K1 is equal to 0, K2 is the left-shift of K1 by 1 bit.
-    if ((FirstSubkey[0] & 0x80) == 0x80)
-        SecondSubkey[15] ^= 0x87; // Otherwise, K2 is the exclusive-OR of const_Rb and the left-shift of K1 by 1 bit.
-
-    // MAC computing
-    if (((data.Length != 0) && (data.Length % 16 == 0)) == true) {
-        // If the size of the input message block is equal to a positive multiple of the block size (namely, 128 bits),
-        // the last block shall be exclusive-OR'ed with K1 before processing
-        for (int j = 0; j < FirstSubkey.Length; j++)
-            data[data.Length - 16 + j] ^= FirstSubkey[j];
-    }
-    else {
-        // Otherwise, the last block shall be padded with 10^i
-        byte[] padding = new byte[16 - data.Length % 16];
-        padding[0] = 0x80;
-
-        data = data.Concat<byte>(padding.AsEnumerable()).ToArray();
-
-        // and exclusive-OR'ed with K2
-        for (int j = 0; j < SecondSubkey.Length; j++)
-            data[data.Length - 16 + j] ^= SecondSubkey[j];
-    }
-
-    // The result of the previous process will be the input of the last encryption.
-    byte[] encResult = encryptAES(key, new byte[16], data);
-
-    byte[] HashValue = new byte[16];
-    Array.Copy(encResult, encResult.Length - HashValue.Length, HashValue, 0, HashValue.Length);
-
-    return HashValue;
-}
-
-```
-
-以上代码来源于[stackoverflow](https://stackoverflow.com/questions/29163493/aes-cmac-calculation-c-sharp)。
+1. **导入失败**。先核对格式和曲线。协议里拿到的 64 字节坐标对不能直接交给 SPKI 导入函数。
+2. **两端都有 32 字节结果**。先确认是不是一端拿了原始共享秘密，另一端拿了哈希派生结果。可对照微软的 [ECDH API 列表](https://learn.microsoft.com/zh-cn/dotnet/api/system.security.cryptography.ecdiffiehellman) 和 [原始协商结果说明](https://learn.microsoft.com/zh-cn/dotnet/api/system.security.cryptography.ecdiffiehellman.deriverawsecretagreement)。
+3. **CMAC 只有部分长度通过**。先用公开向量排查输入。`"01"` 经 UTF-8 编码是两个字符，`Convert.FromHexString("01")` 才是一个字节。也要检查是否重复填充、复用了已被修改的缓冲区。
+4. **自测通过，实际配网仍失败**。回到配网时选择的算法、字段拼接顺序、上下文和认证方式。把失败的阶段、字段长度及返回状态写进诊断记录即可。不要记录私钥、共享秘密或设备密钥。

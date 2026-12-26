@@ -1,226 +1,111 @@
 <script setup>
-defineProps({
-  category: { type: Object, required: true },
-  flipped: { type: Boolean, default: false },
-})
+import WorkshopArt from '../profile/WorkshopArt.vue'
 
-defineEmits(['flip'])
+defineProps({ category: { type: Object, required: true } })
 
-function backFaceClass(icon) {
-  const map = {
-    embedded: 'card-teal',
-    antenna: 'card-blue',
-    desktop: 'card-yellow',
-    web: 'card-purple',
-    python: 'card-orange',
-    pcb: 'card-green',
-  }
-  return map[icon] || ''
+const artwork = {
+  embedded: 'eeprom',
+  ble_rtos: 'ota',
+  desktop: 'btn',
+  web: 'web',
+  scripting: 'protocol',
+  hardware: 'rtos',
 }
 </script>
 
 <template>
-  <div
-    class="skill-card-3d"
-    :class="{ flipped }"
-    @click="$emit('flip')"
-  >
-    <div class="card-inner">
-      <!-- FRONT FACE -->
-      <div class="card-face card-front">
-        <img :src="`/assets/icons/skill-${category.icon}.svg`" class="front-icon" width="40" height="40" alt="" />
-        <h3 class="front-title">{{ category.title }}</h3>
-        <p class="front-summary">{{ category.summary }}</p>
-        <span class="front-hint">点击翻转</span>
+  <section class="skills" aria-labelledby="skill-title">
+    <header>
+      <div aria-live="polite" aria-atomic="true">
+        <h2 id="skill-title">{{ category.title }}</h2>
+        <p>{{ category.summary }}</p>
       </div>
-      <!-- BACK FACE -->
-      <div
-        class="card-face card-back"
-        :class="backFaceClass(category.icon)"
-      >
-        <h3 class="back-title">
-          <img :src="`/assets/icons/skill-${category.icon}.svg`" class="back-icon-inline" width="20" height="20" alt="" />
-          {{ category.title }}
-        </h3>
-        <div class="skill-list">
-          <div
-            v-for="skill in category.skills"
-            :key="skill.name"
-            class="skill-row"
-          >
-            <div class="skill-head">
-              <span class="skill-name">{{ skill.name }}</span>
-              <span class="skill-stars">
-                <img
-                  v-for="n in 5"
-                  :key="n"
-                  :src="n <= skill.level ? '/assets/icons/star-filled.svg' : '/assets/icons/star-empty.svg'"
-                  class="star"
-                  width="12"
-                  height="12"
-                  alt=""
-                />
-              </span>
-            </div>
-            <div class="skill-tags">
-              <span
-                v-for="tag in skill.tags"
-                :key="tag"
-                class="tag-pill"
-              >{{ tag }}</span>
-            </div>
-          </div>
+      <WorkshopArt :kind="artwork[category.id]" class="sketch" />
+    </header>
+    <ul>
+      <li v-for="skill in category.skills" :key="skill.name">
+        <h3>{{ skill.name }}</h3>
+        <div class="rating" role="img" :aria-label="'熟练度 ' + skill.level + ' / 5'"
+          :title="'熟练度 ' + skill.level + ' / 5'">
+          <svg v-for="n in 5" :key="n" width="19" height="19" viewBox="0 0 24 24"
+            :class="{ filled: n <= skill.level }" aria-hidden="true">
+            <path d="M12 2l3.2 6.4 7.1 1-5.2 5.1 1.3 7-6.4-3.3-6.4 3.3 1.3-7-5.2-5.1 7.1-1Z" />
+          </svg>
         </div>
-      </div>
-    </div>
-  </div>
+        <p>{{ skill.tags.join(' · ') }}</p>
+      </li>
+    </ul>
+  </section>
 </template>
 
 <style scoped>
-.skill-card-3d {
-  perspective: 800px;
-  height: 320px;
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
+.skills {
+  background: #fff;
+  border: 1px solid #e3eae6;
+  border-radius: 26px;
+  box-shadow: 0 5px 0 #28465c08, 0 12px 32px #274d6208;
+  padding: 0 clamp(22px, 2.8vw, 34px) 12px;
 }
-
-.skill-card-3d:active .card-inner {
-  transform: scale(0.97);
-}
-
-.flipped .card-inner {
-  transform: rotateY(180deg);
-}
-
-.card-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  transform-style: preserve-3d;
-}
-
-.card-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  border-radius: var(--radius-card);
-  border: 2px solid var(--c-border-card);
-  padding: var(--space-lg);
-  overflow: hidden;
-  box-shadow: 0 4px 0 0 rgba(189, 174, 160, 0.25);
-}
-
-/* --- FRONT --- */
-.card-front {
-  background: var(--card-default);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: var(--space-sm);
-}
-
-.front-icon {
-  display: block;
-}
-
-.front-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.15rem;
-  color: var(--c-text-heading);
-  letter-spacing: 0.01em;
-}
-
-.front-summary {
-  font-size: 0.84rem;
-  color: var(--c-text-body);
-  line-height: 1.5;
-  max-width: 220px;
-}
-
-.front-hint {
-  position: absolute;
-  bottom: 12px;
-  font-size: 0.74rem;
-  color: var(--c-text-muted);
-  letter-spacing: 0.03em;
-}
-
-/* --- BACK --- */
-.card-back {
-  background: var(--card-default);
-  transform: rotateY(180deg);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.card-back.card-teal    { background: var(--card-teal); border-color: #5fa892; }
-.card-back.card-blue    { background: var(--card-blue); border-color: #6b7fd8; }
-.card-back.card-yellow  { background: var(--card-yellow); border-color: #d4a840; }
-.card-back.card-purple  { background: var(--card-purple); border-color: #9b60d8; }
-.card-back.card-orange  { background: var(--card-orange); border-color: #c97a50; }
-.card-back.card-green   { background: var(--card-green); border-color: #6aa86a; }
-
-.back-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.05rem;
-  color: var(--c-text-heading);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.back-icon-inline {
-  vertical-align: middle;
-}
-
-.skill-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  flex: 1;
-  overflow-y: auto;
-}
-
-.skill-row {
-  font-size: 0.78rem;
-}
-
-.skill-head {
+header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-xs);
+  gap: 14px;
+  padding-block: 26px;
+  border-bottom: 2px dashed #dbe9e6;
 }
-
-.skill-name {
-  font-weight: 700;
-  color: var(--c-text-heading);
-  white-space: nowrap;
+h2, h3 {
+  font-family: var(--display);
+  color: var(--ink);
+  font-weight: 850;
 }
-
-.skill-stars {
-  display: flex;
-  gap: 1px;
+h2 { font-size: clamp(1.42rem, 2.2vw, 1.8rem); }
+h3 { font-size: 1.06rem; }
+p {
+  color: #526d7c;
+  line-height: 1.7;
+  font-size: .93rem;
+  overflow-wrap: anywhere;
+}
+header p { margin-top: 6px; }
+header .sketch {
+  width: 35%;
+  max-width: 244px;
   flex-shrink: 0;
+  border-radius: 16px;
+  transform: rotate(3deg);
+  border: 4px solid #fff;
+  box-shadow: 0 3px 16px #143f501f;
 }
-
-.star img {
-  display: inline-block;
+ul {
+  list-style: none;
+  padding: 0;
 }
-
-.skill-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 3px;
+li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 14px;
+  padding: 16px 0;
+}
+li + li { border-top: 1px solid #e6eeef; }
+li p { grid-column: 1 / -1; font-size: .89rem; }
+.rating { display: flex; gap: 4px; }
+.rating svg {
+  fill: #edf2f3;
+  stroke: #c6d9db;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.rating .filled { fill: #ffd042; stroke: #e89819; }
+@media (max-width: 520px) {
+  .skills { padding-inline: 17px; }
+  header { padding-block: 20px 16px; gap: 12px; }
+  header .sketch { width: 32%; height: 70px; border-radius: 12px; border-width: 3px; }
+  header p { font-size: .84rem; }
+  li { padding-block: 13px; gap: 4px; }
+  .rating { gap: 3px; }
+  .rating svg { width: 16px; height: 16px; }
+  h3 { font-size: 1rem; }
 }
 </style>

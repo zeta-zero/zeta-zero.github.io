@@ -1,582 +1,205 @@
 ---
 layout: post
-title: 一个按键的自白（MCU按键功能开发）
+title: 一个按键的自白：从消抖到组合键
 series: techs
 modtime: 2023/10/26
 ---
 
-我是一个平平无奇的按键，但哪哪都有我的存在。比如在墙上，比如在键盘里，比如在某些电动玩具的遥控器上……
+我是一个平平无奇的按键。墙上有我，键盘上有我，电动玩具的遥控器上也有我。放在 MCU 的入门教程里，我一般排第二。第一位是我大哥，LED。
 
-我作为一个按键，只有一个非常简单的功能——“啪嗒”一声，一次互动就结束了；“啪~嗒”，这是一次时间长一丢丢的互动。
+“啪嗒”一声，大哥亮了。手指还没松开，大哥又灭了。要查清这件事，先分辨两种现象。按下的一瞬间反复跳变，多半是触点抖动。按住以后一直翻转，通常是程序每次扫描都把“还按着”当成“刚按下”。
 
-就是如此的朴实无华，平平无奇。放在MCU开发领域，也只是第二个入门级的功能；第一个入门级功能，是我大哥，LED——被点亮。
+## 给我一个统一的读法
 
-******
+假设输入已经配置好上拉，按下时接地。把引脚极性放在最底层，向上只回答一件事，按下返回 `true`。
 
-## 1. 一般处理方式
-作为一个普普通通的按键，我在代码里面的形象大概是这样的。
+| 平台 | 读取“按下”的表达式 |
+| --- | --- |
+| STM32F4 寄存器，PA0 | `(GPIOA->IDR & 1u) == 0u` |
+| STM32 HAL，PA0 | `HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_RESET` |
+| ESP-IDF，示例用 GPIO18 | `gpio_get_level(GPIO_NUM_18) == 0` |
+| Arduino，已设为 `INPUT_PULLUP` | `digitalRead(buttonPin) == LOW` |
 
-//这是一个抽象的按键，使用不同的MCU或工具，内在实现也不一样。
+引脚只是举例，先查板子的原理图。高电平有效的板子在这一层把比较方向反过来。STM32 的读值实现见 [HAL GPIO 源码](https://github.com/STMicroelectronics/stm32f4xx-hal-driver/blob/master/Src/stm32f4xx_hal_gpio.c)，ESP32 要特别确认已开启输入功能，见 [ESP-IDF GPIO 文档](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/gpio.html)。
+
+## 延时消抖能解决哪一半
+
+最简单的办法是读到按下，等 20 ms，再读一次。做个演示挺省事，但这两次恰好都读到低电平，并不能说明中间一直稳定。再给我找个搭档 B，先等我 20 ms，再等它 20 ms，两次观察就错开了。
+
+我更喜欢隔几毫秒看一眼，原始值一变就重记时间。下面把消抖时间暂定为 20 ms，实际按开关、布线和响应要求调整。按下、松开都要消抖。可以对照 [Arduino 的非阻塞消抖示例](https://docs.arduino.cc/built-in-examples/digital/Debounce)。
+
+| 采样时间 | 原始值 | 已确认状态 | 新事件 |
+| --- | --- | --- | --- |
+| 0 ms | 松开 | 松开 | 无 |
+| 5 ms | 按下 | 松开 | 开始计时 |
+| 10 ms | 松开 | 松开 | 上次候选作废 |
+| 15 ms | 按下 | 松开 | 重新计时 |
+| 35 ms | 按下 | 按下 | 仅发一次按下事件 |
+| 80 ms | 按下 | 按下 | 无 |
+| 85 ms | 松开 | 按下 | 开始确认松开 |
+| 105 ms | 松开 | 松开 | 仅发一次松开事件 |
+
+## 给每个按键发一张工牌
+
+工牌上写好编号、读取函数、最近一次采样值和变化时间。编号从 1 开始，数组下标从 0 开始。每个按键占一个位，所有按键的稳定状态放进同一个掩码里。
+
+下面是独立的 C99 示例。最多注册 10 个按键和 5 组组合键。初始化时完成注册，扫描和回调都在同一个任务执行。先更新所有按键，再分发事件，这样 A 的回调也能读到 B 本轮的状态。
+
 ```c
-uint8_t hal_btn_isOn(void); 
-```
-在STM32中，使用寄存器的版本。
+#include <stdbool.h>
+#include <stdint.h>
 
-```c
-/* 省略了初始化部分 */
-uint8_t hal_btn_isOn(void)
+enum { KEY_COUNT = 10, GROUP_COUNT = 5, DEBOUNCE_MS = 20 };
+
+typedef bool (*ReadPin)(void);
+typedef void (*Event)(unsigned id, bool down);
+
+typedef struct {
+    ReadPin read;
+    Event notify;
+    bool sample;
+    uint32_t changed_at;
+} Key;
+
+typedef struct {
+    uint16_t mask;
+    Event notify;
+} Group;
+
+static Key keys[KEY_COUNT];
+static Group groups[GROUP_COUNT];
+static uint16_t registered;
+static uint16_t held;
+
+static uint16_t bit(unsigned id)
 {
-    return ((GPIOA_IDR&(1<<0))?1:0);
+    if (id == 0 || id > KEY_COUNT) return 0;
+    return (uint16_t)(1u << (id - 1u));
 }
-```
 
-在STM32中，使用HAL库的版本。
-
-```c
-/* 省略了初始化部分 */ 
-uint8_t hal_btn_isOn(void)
+bool add_key(unsigned id, ReadPin read, Event notify)
 {
-    return HAL_GPIO_ReadPin(GPIOA,GPIO_Pin_0);
+    uint16_t b = bit(id);
+    if (!b || !read || (registered & b)) return false;
+    keys[id - 1u] = (Key){ .read = read, .notify = notify };
+    registered |= b;
+    return true;
 }
-```
 
-在ESP32中，使用IDF的版本。
-
-```c
-/* 省略了初始化部分 */ 
-uint8_t hal_btn_isOn(void)
+bool add_group(unsigned id, uint16_t mask, Event notify)
 {
-    return gpio_get_level(GPIO_NUM_0);
+    if (id == 0 || id > GROUP_COUNT || !notify) return false;
+    if (!mask || (mask & registered) != mask) return false;
+    if (groups[id - 1u].mask) return false;
+    groups[id - 1u] = (Group){ .mask = mask, .notify = notify };
+    return true;
 }
-```
 
-在ESP32中，使用arduino的版本。
-
-```c
-/* 省略了初始化部分 */ 
-int hal_btn_isOn(void)
+void scan_keys(uint32_t now_ms)
 {
-    return digitalRead(0);
-}
-```
+    uint16_t before = held;
 
-理想状态下，我每次的被按下，反馈出去的信号应该是一条平滑的直线。
-
-但实际上，我作为一个机械部件，由于触点的弹性作用，开关不会马上稳定接通或一下子断开，反馈出去的信号带有明显的波动。
-
-如果没有硬件帮我消除这一步波动，就需要在软件上处理这部分的波动，保证作为按键的我，能稳妥的完成按键开关的工作。
-
-```c
-// 通过延时消抖
-uint8_t btn_isClick(void)
-{
-    uint8_t res = 0;
-    if(hal_btn_isOn() == 0){
-        goto end;
-    }
-    // 消抖延时一般是20ms-200ms
-    delay_ms(20);
-    if(hal_btn_isOn() == 1){
-        res = 1;
-    }
-end:
-    return res;
-}
-// 通过计数消抖
-uint8_t btn_isClick(void)
-{
-    uint8_t res = 0;
-    uint8_t count = 0;
-    if(hal_btn_isOn() == 0){
-        goto end;
-    }
-    for(int i = 0;i<20;i++){
-        if(hal_btn_isOn() == 1){
-            count++;
+    for (unsigned i = 0; i < KEY_COUNT; ++i) {
+        Key *k = &keys[i];
+        if (!k->read) continue;
+        bool sample = k->read();
+        if (sample != k->sample) {
+            k->sample = sample;
+            k->changed_at = now_ms;
         }
-        // 通过计算有效次数来判断按键按下是否有效
-        if(count > 12){
-            res = 1;
-            break;
-        }
-        delay_ms(1);
+        if ((uint32_t)(now_ms - k->changed_at) < DEBOUNCE_MS)
+            continue;
+
+        uint16_t b = bit(i + 1u);
+        if (sample) held |= b;
+        else held &= (uint16_t)~b;
     }
-end:
-    return res;
+
+    uint16_t changed = before ^ held;
+    if (!changed) return;
+
+    for (unsigned i = 0; i < KEY_COUNT; ++i) {
+        uint16_t b = bit(i + 1u);
+        if ((changed & b) && keys[i].notify)
+            keys[i].notify(i + 1u, (held & b) != 0);
+    }
+
+    for (unsigned i = 0; i < GROUP_COUNT; ++i) {
+        Group g = groups[i];
+        if (!g.mask) continue;
+        bool was_down = (before & g.mask) == g.mask;
+        bool is_down = (held & g.mask) == g.mask;
+        if (was_down != is_down) g.notify(i + 1u, is_down);
+    }
 }
 ```
 
-在这两种消除波动的方法中，我更喜欢第一种，毕竟处理起来更简单。
+`before ^ held` 只留下发生变化的位。哪怕我按住一分钟，按下事件仍只有一次。`now_ms` 用单调递增的毫秒计数器，差值按无符号数计算，可以跨越计数器回绕点。调用要足够频繁，不能用两次相隔很久的读数去保证中间发生了什么。
 
-在需要我和我的小伙伴们（组合键）一起工作的程序，可能稍显麻烦。
+## 先在电脑上演一遍
 
-```c
-if(btnA_isClick() == 1 && btnB_isClick() == 1){
-    // do something
-}
-// 等效于
-uint8_t btnGroup_isClick(void)
-{
-    uint8_t res = 0;
-    if(hal_btnA_isOn() == 0){
-        goto end;
-    }
-    delay_ms(20);
-    if(hal_btnA_isOn() == 0){
-        goto end;
-    }
-    if(hal_btnB_isOn() == 0){
-        goto end;
-    }
-    delay_ms(20);
-    if(hal_btnB_isOn() == 1){
-        res = 1;
-    }
-end:
-    return res;
-}
-// 以上可以优化成以下
-uint8_t btnGroup_isClick(void)
-{
-    uint8_t res = 0;
-    if(hal_btnA_isOn() == 0 || hal_btnB_isOn() == 0){
-        goto end;
-    }
-    delay_ms(20);
-    if(hal_btnA_isOn() == 1 && hal_btnB_isOn() == 1){
-        res = 1;
-    }
-end:
-    return res;
-}
-```
-
-不过在搭配方式（组合方式，比如ctrl+c,ctrl+v）少的程序重，还是比较简单明了，修改也方便。
-
-******
-
-## 2. 花式处理方式
-除了这些方式外，我还参与过更加灵活的方案，当然，会比上面的情况复杂些。
+把这一段接在上面代码的后面，不用连接开发板。A 在 5 ms 时抖一下，B 从 50 ms 开始按住。组合键要求两者都确认按下，任意一个确认松开就解除。
 
 ```c
-static uint32_t ClickTime = 0;
-static uint8_t Click = 0;
+#include <stdio.h>
 
-uint8_t btn_isClick(void)
+static uint32_t now;
+
+static bool read_a(void)
 {
-    return Click;
+    return now == 5 || (now >= 15 && now < 85);
 }
 
-// _ms : 每次调用的时间间隔
-void btn_tick(uint32_t _ms)
+static bool read_b(void)
 {
-    if(hal_btn_isOn() == 0){
-        ClickTime = 0;
-        Click = 0;
-        goto end;
-    }
-    ClickTime += _ms;
-    if(ClickTime > 20){
-        Click = 1;
-    }
-end:
-    return;
-}
-```
-
-这种方式有个优点，不会阻塞程序，适合用在任务比较重的程序，适合我和我的小伙伴们（组合键）一起工作的程序，彼此之间相互合作也不需要专门的优化工作流程。
-
-如果担心这种方式的实时性不高，或处理不及时的话，添加一个回调函数，可以很好的解决这种情况。
-
-```c
-#define BUTTON_NUM   3
-static uint32_t ClickTime[BUTTON_NUM] = {0};
-static uint8_t Click[BUTTON_NUM] = {0};
-typedef void(* btn_event_callback)(uint8_t _btn_num);
-btn_event_callback btn_event_handle;
- 
-// _ms : 每次调用的时间间隔
-void btn_tick(uint32_t _ms)
-{
-    if(hal_btnA_isOn() == 1){
-        ClickTime[0] += _ms;
-    }
-    else{
-        Click[0] = 0;
-        ClickTime[0] = 0;
-    }
-    if(hal_btnB_isOn() == 1){
-        ClickTime[1] += _ms;
-    }
-    else{
-        Click[1] = 0;
-        ClickTime[2] = 0;
-    }
-    if(hal_btnC_isOn() == 1){
-        ClickTime[2] += _ms;
-    }
-    else{
-        Click[2] = 0;
-        ClickTime[2] = 0;
-    }
-    for(int i = 0;i< BUTTON_NUM;i++){
-        if(ClickTime[i] > 20){
-            Click[i] = 1;
-            if(btn_event_handle!= 0){
-                btn_event_handle(i);
-            }
-        }
-    }
-end:
-    return;
-}
-```
-
-这是调整了在有多个按键的情况的代码，需要增加一个我的小伙伴（按键），只需要在btn_tick中添加就好了。
-
-或许会疑惑，如果想要知道我和我的小伙伴们那几个（组合键）在一起工作，这该怎么？最简单的方式，再加一个回调函数。
-
-```c
-#define BUTTON_NUM   2
-static uint32_t ClickTime[BUTTON_NUM] = {0};
-static uint8_t Click[BUTTON_NUM] = {0};
-typedef void(* btn_event_callback)(uint8_t _btn_num);
-typedef void(* btnlist_event_callback)(uint8_t _btnlist[BUTTON_NUM]);
-static btn_event_callback btn_event_handle;
-static btnlist_event_callback btnlist_event_handle;
- 
-// _ms : 每次调用的时间间隔
-void btn_tick(uint32_t _ms)
-{
-    if(hal_btnA_isOn() == 1){
-        ClickTime[0] += _ms;
-    }
-    else{
-        Click[0] = 0;
-        ClickTime[0] = 0;
-    }
-    if(hal_btnB_isOn() == 1){
-        ClickTime[1] += _ms;
-    }
-    else{
-        Click[1] = 0;
-        ClickTime[2] = 0;
-    }
-    for(int i = 0;i< BUTTON_NUM;i++){
-        if(ClickTime[i] > 20){
-            Click[i] = 1;
-            if(btn_event_handle!= 0){
-                btn_event_handle(i);
-            }
-        }
-    }
-    if(btnlist_event_handle!= 0){
-        btnlist_event_handle(Click);
-    }
-end:
-    return;
-}
-```
-
-这种方式如何使用呢？也不是很难。
-
-```c
-void btn_event(uint8_t _btn)
-{
-    switch(_btn){
-        case 0:{
-            // do something
-        }break;
-        case 1:{
-            // do something
-        }break;
-       default:break;
-    }
+    return now >= 50 && now < 110;
 }
 
-void btnList_event(uint8_t _btnlist[BUTTON_NUM])
+static void key_event(unsigned id, bool down)
 {
-    if(_btnlist[0] == 1 && _btnlist[1] == 1){
-        // do something
-    }
+    printf("%lu key %u %s\n", (unsigned long)now, id,
+           down ? "down" : "up");
+}
+
+static void group_event(unsigned id, bool down)
+{
+    printf("%lu group %u %s\n", (unsigned long)now, id,
+           down ? "down" : "up");
 }
 
 int main(void)
 {
-    btn_event_callback = btn_event;
-    btnlist_event_callback = btnList_event;
+    if (!add_key(1, read_a, key_event) ||
+        !add_key(2, read_b, key_event) ||
+        !add_group(1, bit(1) | bit(2), group_event))
+        return 1;
 
-    while(1){
-        btn_tick(1);
-        // do something
-        delay_ms(1);
-    }
+    for (now = 0; now <= 140; now += 5)
+        scan_keys(now);
     return 0;
 }
 ```
 
-这种处理方式是我的按键生涯最合适的了吗？当然，不是。
+预期输出如下。注意 70 ms 和 105 ms 各有两条记录，单键、组合键都上报了。
 
-******
-
-## 3. 现代化管理
-作为一个现代化的按键，管理流程也有现代化的解决方案，只要在花式处理方式上，添加一点功能，就可以实现现代化管理。
-
-首先给我和我的小伙伴们（按键）定制一套工牌（结构体），包含我们的基本信息。
-
-```c
-typedef uint8_t(*btn_isclick_t)(void);
-typedef void(* btn_event_cb_t)(uint8_t _btn_num,uint8_t _state);
-typedef struct{
-    btn_isclick_t;
-    btn_event_cb_tEvent;
-    uint8_t ID;    // 从1开始，0代表空信息
-    uint8_t State; //按下：1 | 松开：0
-    uint32_t StartPressTime;
-}btn_obj_t;
+```text
+35 key 1 down
+70 key 2 down
+70 group 1 down
+105 key 1 up
+105 group 1 up
+130 key 2 up
 ```
 
-工牌里的信息，包含了我本人（按键函数），我的即时反馈（事件函数），我的ID，我的状态，我被按下的持续时间。
+移到开发板时，把 `read_a` 和 `read_b` 换成实际引脚读取函数，每隔约 5 ms 调用一次 `scan_keys`，传入真实时刻。回调里只投递事件，别等显示刷新或写 Flash。乐鑫的 [Button 组件](https://docs.espressif.com/projects/esp-iot-solution/en/release-v2.0/input_device/button.html) 也把扫描、消抖与事件回调分开处理。
 
-有了这些信息后，就可以把我和我的小伙伴们（按键）进行统一管理了。但在这之前，需要注册和保存我们的信息。
+## 一次按下，算单击还是组合键
 
-```c
-#define BUTTON_LIST_MAX 10
-btn_obj_t BtnObjList[BUTTON_LIST_MAX ]; 
-int btnmgr_reg(uint8_t _id,btn_isClick _btn,btn_event_callback _cb)
-{
-    int res = 0;
-    if(_id == 0 ||  _id > BUTTON_LIST_MAX || _btn == 0){
-        res = -1;
-        goto end;
-    }
-    if(BtnObjList[_id - 1].ID != 0){
-        res = -2;
-        goto end;
-    }
-    BtnObjList[_id - 1].ClickOn = _btn;
-    BtnObjList[_id - 1].Event= _cb;
-    BtnObjList[_id - 1].ID= _id;
-    BtnObjList[_id - 1].State= 0;
-    BtnObjList[_id - 1].StartPressTime= 0;
-end:
-    return res;
-}
-```
+这取决于希望我做什么。上面的按键管理器只负责报出状态变化，业务层还要定几条规矩。
 
-完成了注册功能后，再添加个管理功能。
+- **单击大哥亮一下**。仅在确认按下时翻转 LED，松开时不翻转。如果要在一次完整点击后才动作，就等确认松开。
+- **长按调亮度**。确认按下时记时，保持期间每轮检查是否达到阈值。第一次到点时发长按事件，再按独立的重复间隔调节亮度。用标志位避免松手后又触发短按。
+- **双击和单击互斥**。第一次短按松开后先暂存，等待双击窗口结束。若窗口内完成第二次短按，取消单击，改发双击。
+- **A+B 独占一个动作**。先缓存单键事件，在约定窗口内等搭档。组合成功就消费对应单键事件，失败才放行。若只要求 A 按着时再按 B，可直接用示例中的掩码判断。
 
-```c
-void btnmgr_tick(uint32_t _ms)
-{
-    for(int i = 0;i<BUTTON_LIST_MAX;i++){
-        if(BtnObjList[i].ID == 0){
-            continue;
-        }
-        if(BtnObjList[i].ClickOn == 0){
-            continue;
-        }
-        if(BtnObjList[i].ClickOn() == 1){
-            BtnObjList[i].StartPressTime += _ms;
-        }
-        else if(BtnObjList[i].StartPressTime != 0){
-             BtnObjList[i].State = 0;
-             BtnObjList[i].StartPressTime = 0;
-            if(BtnObjList[i].Event != 0 && BtnObjList[i].StartPressTime > 20){
-                BtnObjList[i].Event(BtnObjList[i].ID,BtnObjList[i].State);
-            }
-        }
-        if(BtnObjList[i].StartPressTime > 20){
-            BtnObjList[i].State = 1;
-            if(BtnObjList[i].Event != 0){
-                BtnObjList[i].Event(BtnObjList[i].ID,BtnObjList[i].State);
-            }
-        }
-    }
-}
-```
-
-管理部分的功能，并不复杂。循环遍历列表，一个一个检查有效信息，找到有效信息后，接下来的流程跟花式处理方式大同小异。
-
-最后，再添加协同合作（组合键），就完成了现代化管理的基本功能了。
-
-```c
-#define BTNGROUP_NUM_MAX  5 
-typedef struct{
-    btn_obj_t *List[BTNGROUP_NUM_MAX];
-    int Num;
-    btn_event_cb_t Event;
-    uint8_t GID;    // 从1开始，0代表空信息
-    uint8_t State ; //按下：1 | 松开：0
-}btn_group_t;
-
-#define BTNGROUP_LIST_MAX 5
-btn_group_t BtnGroupList[BTNGROUP_LIST_MAX]; 
-// 按键组注册
-int btnmgr_group_reg(uint8_t _id,btn_event_callback _cb)
-{
-    int res = 0;
-    if(_id == 0 ||  _id > BTNGROUP_LIST_MAX ){
-        res = -1;
-        goto end;
-    }
-    if(BtnGroupList[_id - 1].ID != 0){
-        res = -2;
-        goto end;
-    }
-    BtnGroupList[_id - 1].Event= _cb;
-    BtnGroupList[_id - 1].GID= _id;
-    BtnGroupList[_id - 1].State= 0;
-end:
-    return res;
-}
-// 按键组添加按键
-int btnmgr_group_addBtn(uint8_t _gid,uint8_t _bid)
-{
-    int res = 0;
-    if(_gid== 0 || _bid == 0 ||  
-       _gid > BTNGROUP_LIST_MAX || _bid > BUTTON_LIST_MAX){
-        res = -1;
-        goto end;
-    }
-    if( BtnGroupList[_gid - 1].GID == 0 ||
-        BtnObjList[_bid].ID == 0){
-        res = -2;
-        goto end;
-    }
-    if(BtnGroupList[_gid - 1].Num >= BTNGROUP_NUM_MAX ){
-        res = -3;
-        goto end;
-    }
-    BtnGroupList[_gid - 1].List[BtnGroupList[_gid - 1].Num] = &BtnObjList[_bid-1];
-end:
-    return res;
-}
-
-void btnmgr_group_tick(void)
-{
-    int count_g = 0;
-    for(int i = 0;i<BTNGROUP_LIST_MAX ; i++){
-        if(BtnGroupList[i].GID == 0){
-            continue;
-        }
-        if(BtnGroupList[i].Num == 0){
-            continue;
-        }
-        count_g = 0;
-        for(int count_g  = 0;count_g <BtnGroupList[i].Num ;count_g ++){
-            if(BtnGroupList[i].List[i] == 0){
-                continue;
-            }
-            if(BtnGroupList[i].List[i].State == 0){
-                continue;
-            }
-            count_g++;
-        }
-        if(count_g == BtnGroupList[i].Num){
-            BtnGroupList[i].State = 1;
-            if(BtnGroupList[i].Event != 0){
-                BtnGroupList[i].Event(BtnGroupList[i].GID,BtnGroupList[i].State);
-            }
-        }
-        else if(count_g == 0 && BtnGroupList[i].State != 0){
-            BtnGroupList[i].State = 0;
-            if(BtnGroupList[i].Event != 0){
-                BtnGroupList[i].Event(BtnGroupList[i].GID,BtnGroupList[i].State);
-            }
-        }
-    }
-}
-```
-
-将 btnmgr_group_tick() 添加到 btnmgr_tick() 函数尾部，这样就完成了协同工作（按键组）的部分了。
-
-```c
-void btnmgr_tick(uint32_t _ms)
-{
-    ......
-    btnmgr_group_tick();
-}
-```
-
-接下来就可以愉快地使用了。
-
-```c
-// 按键事件
-void btn_event(uint8_t _id,uint8_t _state)
-{
-    switch(_id){
-        case 1:{
-            // do something
-        }break;
-        case 2:{
-            // do something
-        }break;
-        case 3:{
-            // do something
-        }break;
-        case 4:{
-            // do something
-        }break;
-       default:break;
-    }
-}
-
-// 按键组事件
-void btn_group_event(uint8_t _id,uint8_t _state)
-{
-    switch(_id){
-        case 1:{
-            // do something
-        }break;
-        case 2:{
-            // do something
-        }break;
-        case 3:{
-            // do something
-        }break;
-       default:break;
-    }
-}
-
-int main(void)
-{
-    btnmgr_reg(1,hal_btnA_isOn,btn_event);
-    btnmgr_reg(2,hal_btnB_isOn,btn_event);
-    btnmgr_reg(3,hal_btnC_isOn,btn_event);
-    btnmgr_reg(4,hal_btnD_isOn,btn_event);
-
-    btnmgr_group_reg(1,btn_group_event);
-    btnmgr_group_addBtn(1,1);
-    btnmgr_group_addBtn(1,2);
-
-    btnmgr_group_reg(2,btn_group_event);
-    btnmgr_group_addBtn(2,2);
-    btnmgr_group_addBtn(2,3);
-
-    btnmgr_group_reg(3,btn_group_event);
-    btnmgr_group_addBtn(3,1);
-    btnmgr_group_addBtn(3,2);
-    btnmgr_group_addBtn(3,3);
-    btnmgr_group_addBtn(3,4);
-
-    while(1){
-        btnmgr_tick(1);
-        // do something
-        delay_ms(1);
-    }
-    return 0;
-}
-```
-
-这是作为按键的我，在处理复杂按键功能中，遇到的最适合的解决思路。以上并不是最优的，将数组更换为链表，管理方式会更加灵活，对内存的利用率也会更高。
-
-******
-
-## 4. 小结
-在不同的代码逻辑中，我有不一样的处理方式。不同的使用场景，有更适合的处理方式。比如，在使用第3节的方式处理，如果只有一两个按键的话，性价比比较低，相对来说，处理负担较大。
-
-合适的才是最好的。
-
-    
-我只是一个平平无奇的[按键](https://github.com/zeta-zero/ButtonMarger)。
+只有一个按键时，一份状态和一个定时扫描函数就够用。按键数量固定时，静态数组还能直接算出 RAM 开销。至于我，依旧是那个平平无奇的[按键](https://github.com/zeta-zero/ButtonMarger)。
