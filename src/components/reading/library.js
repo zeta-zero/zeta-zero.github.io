@@ -30,6 +30,7 @@ const guides = {
     'GCC Compiler': '从编译一个源文件到链接固件，核对浮点选项和产物格式。',
     LuaInMcu: '让脚本调用 C 函数转换采样值，分开处理加载错误与运行错误。',
     FilteringAlgorithm: '用编码器的速度估计位移，手算一帧，再用 C 程序对答案。',
+    NeuralNetworkAlgorithm: '对照 C# 代码推导多层感知机的前向计算和反向传播，再比较激活函数与损失函数。',
     Tensorflow_Net: '先确认标签和输出形状，再用三条经验验证 DQN 的训练目标。',
     Net: '对照 TCP 字节流与 UDP 数据报，理清 HTTP 请求和 MQTT 订阅。',
     EDEcrypt: '辨认公钥编码，用两组独立的 C# 自测核对派生结果和认证码。',

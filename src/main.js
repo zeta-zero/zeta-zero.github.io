@@ -13,6 +13,8 @@ const routes = [
   { path: '/projects', component: () => import('./components/views/CampsiteView.vue'), meta: { title: '项目营地' } },
   { path: '/relax', component: () => import('./components/views/BeachView.vue'), meta: { title: '拾贝沙滩' } },
   { path: '/relax/game2048', component: () => import('./pages/game/game2048/Game2048Component.vue'), meta: { title: '2048' } },
+  { path: '/relax/life', component: () => import('./pages/game/lifesimulator/LifeSimulatorComponent.vue'), meta: { title: '人生模拟器' } },
+  { path: '/relax/lifesimulator', redirect: '/relax/life' },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 

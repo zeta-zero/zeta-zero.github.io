@@ -1,4 +1,6 @@
 import MarkdownIt from 'markdown-it/dist/markdown-it.js'
+import markdownItMath from '../../plugins/markdown-it-math.js'
+import 'katex/dist/katex.min.css'
 import hljs from 'highlight.js/lib/core'
 import c from 'highlight.js/lib/languages/c'
 import csharp from 'highlight.js/lib/languages/csharp'
@@ -54,6 +56,10 @@ md.renderer.rules.fence = (tokens, index) => {
     '<pre tabindex="0"><code>' + highlighted + '</code></pre></div>'
 }
 
+// Only posts with display math opt into dollar delimiters. Shell examples keep literal variables.
+const math = new MarkdownIt({ html: true, linkify: true }).use(markdownItMath)
+Object.assign(math.renderer.rules, md.renderer.rules)
+
 export function renderPost(source) {
-  return md.render(source)
+  return (/^\s*\$\$/m.test(source) ? math : md).render(source)
 }

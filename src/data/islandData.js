@@ -11,23 +11,24 @@ const serialModules = import.meta.glob('../blogs/**/serialinfo.toml', { eager: t
 // 导入所有 bloginfo.toml — 每篇文章一个
 const blogModules = import.meta.glob('../blogs/**/bloginfo.toml', { eager: true })
 
-// 解析路径: ../blogs/<seriesDir>/serialinfo.toml → seriesDir
-function dirname(path) {
-  return path.split('/').slice(-2, -1)[0]
-}
-
 // 解析路径: ../blogs/<seriesDir>/<blogDir>/bloginfo.toml → { seriesDir, blogDir }
 function parseBlogPath(path) {
   const parts = path.split('/')
   return { seriesDir: parts[parts.length - 3], blogDir: parts[parts.length - 2] }
 }
 
+const seriesOrder = ['techs', 'embedded', 'algorithm', 'ble', 'rtos', 'network', 'tools', 'zrtp', 'others']
+
 // 构建系列列表 — 合并 serialinfo.toml 数据与 blogcfg UI 配置
 export const blogSeries = Object.entries(serialModules).map(([path, mod]) => {
   const data = mod.default || mod
   const { Type, Title } = data
   const cfg = blogcfg[Type] || { hall: Title, desc: '', icon: 'others' }
-  return { id: Type, name: Title, hall: cfg.hall, desc: cfg.desc }
+  return { id: Type, name: Title, hall: cfg.hall, desc: cfg.desc, icon: cfg.icon || Type }
+}).sort((a, b) => {
+  const ia = seriesOrder.indexOf(a.id)
+  const ib = seriesOrder.indexOf(b.id)
+  return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
 })
 
 // 构建文章列表 — 从所有 bloginfo.toml 提取
@@ -40,20 +41,21 @@ export const blogArticles = Object.entries(blogModules).map(([path, mod]) => {
     series: data.series,
     modtime: data.modtime?.slice(0, 10),
   }
-})
+}).sort((a, b) => (b.modtime || '').localeCompare(a.modtime || ''))
 
 /* ======== 广场 ======== */
 
 export const greetings = Object.freeze([
-  { speaker: '傅达', text: '哩哈！广场的大树是岛上的中心。最近博物馆又收了新展品，有空来看看？' },
+  { speaker: '傅达', text: '哩哈！广场的大树是岛上的中心。最近博物馆新设了多个展馆，有空来看看？' },
   { speaker: '狸克', text: '哦！这不是我们最棒的岛民代表吗？工坊的配方卡片翻新了，哩～' },
   { speaker: '傅珂', text: '今晚的星星特别亮呢...知识就像星星，一颗一颗连起来就成了星座～' },
 ]);
 
 export const recentUpdates = Object.freeze([
+  { year: '2026', text: '神经网络算法与数学推导解析', cardColor: 'purple' },
   { year: '2025', text: '从零开始设计 RTOS — 系列完结', cardColor: 'yellow' },
-  { year: '2025', text: 'BLE Mesh 技术笔记更新', cardColor: 'teal' },
-  { year: '2025', text: '滤波算法合集新增', cardColor: 'pink' },
+  { year: '2025', text: '卡尔曼滤波算法状态估计合集更新', cardColor: 'teal' },
+  { year: '2024', text: 'BLE Mesh 技术笔记与协议栈整理', cardColor: 'pink' },
 ]);
 
 /* ======== 小屋 ======== */
@@ -61,9 +63,9 @@ export const recentUpdates = Object.freeze([
 export const aboutData = Object.freeze({
   description: '一位在嵌入式世界游荡了十年的开发者。白天在寄存器和中断向量表之间穿梭，晚上偶尔写写博客，记录那些「啊哈！」瞬间。',
   quote: '「十年嵌入式经验，至今仍在问这个寄存器为什么叫这个名字。」',
-  selfIntro: '主要活动于嵌入式 MCU 领域，擅长从裸机到 RTOS 的全栈嵌入式开发。偶尔涉足 C# 桌面开发、Python 脚本和 Web 前端。热爱将复杂的技术概念用简单的话讲清楚——这也是这个博客存在的意义。',
+  selfIntro: '主要活动于嵌入式 MCU 领域，擅长从裸机到 RTOS 的全栈嵌入式开发。偶尔涉足 C# 桌面开发、Python 脚本和 Web 前端。热爱将复杂的技术概念与数学算法用清晰优美的方式讲清楚——这也是这个博客存在的意义。',
   email: 'zeta.zero@outlook.com',
-  skillsTags: ['C/C++', 'STM32', 'NRF52', 'ESP32', 'BLE', 'FreeRTOS', 'C#/WPF', 'Vue.js', 'PCB Design'],
+  skillsTags: ['C/C++', 'STM32', 'NRF52', 'ESP32', 'BLE', 'FreeRTOS', 'C#/WPF', 'Vue.js', 'PCB Design', 'Kalman Filter', 'Deep Learning'],
 });
 
 /* ======== 工坊 ======== */
@@ -104,11 +106,11 @@ export const skillCategories = Object.freeze([
       { name: 'Git', level: 3, tags: ['GitHub', 'CI/CD'] },
       { name: '加密库', level: 3, tags: ['OpenSSL', 'mbedtls', 'Libsodium'] },
     ] },
-  { id: 'hardware', title: '硬件设计', icon: 'pcb', summary: '既能写代码，也能画 PCB——软硬通吃的稀有岛民。',
+  { id: 'hardware', title: '硬件与算法', icon: 'pcb', summary: '既能画 PCB，也能推导矩阵卡尔曼滤波与反向传播。',
     skills: [
       { name: 'PCB 设计', level: 3, tags: ['Altium Designer', '立创EDA'] },
-      { name: '算法', level: 2, tags: ['BP 神经网络', 'Q-Learning'] },
-      { name: '文档工具', level: 4, tags: ['Markdown', 'Draw.io', 'VSCode'] },
+      { name: '算法', level: 3, tags: ['BP 神经网络', '卡尔曼滤波', 'Q-Learning'] },
+      { name: '文档工具', level: 4, tags: ['Markdown', 'KaTeX', 'Draw.io', 'VSCode'] },
     ] },
 ]);
 
@@ -141,6 +143,8 @@ export const shellMessages = Object.freeze([
   '你捡到了一个贝壳！打开一看——居然是 2048 游戏的传送门！',
   '贝壳里写着：「休息是为了走更远的路」……还有一个游戏入口。',
   '这只贝壳好特别！上面刻着 "2048" 几个数字...',
+  '金色的海螺泛着微光：「如果人生能够重新加点，你想成为怎样的工程师？」',
+  '贝壳里传出海浪的耳语：去游戏角重开一段充满未知与奇遇的小岛人生吧！',
 ]);
 
 /* ======== 统计数据 — 从实际数据动态计算 ======== */

@@ -15,7 +15,8 @@ const navItems = [
 ]
 
 const activeId = computed(() => {
-  const item = navItems.find((n) => n.route === route.path)
+  if (route.path === '/') return 'plaza'
+  const item = navItems.find((n) => n.route !== '/' && route.path.startsWith(n.route))
   return item ? item.id : null
 })
 
@@ -44,12 +45,13 @@ const timeStr = computed(() => {
       <!-- Logo -->
       <router-link to="/" class="nav-logo" aria-label="回到广场">
         <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
-          <rect x="14" y="18" width="4" height="10" rx="2" fill="#8B7355"/>
-          <ellipse cx="16" cy="10" rx="10" ry="9" fill="var(--card-green)"/>
-          <ellipse cx="13" cy="13" rx="7" ry="6" fill="var(--card-teal)" opacity="0.7"/>
-          <ellipse cx="19" cy="11" rx="7" ry="6" fill="var(--card-lime)" opacity="0.6"/>
-          <circle cx="12" cy="9" r="1.6" fill="var(--card-pink)"/>
-          <circle cx="20" cy="8" r="1.8" fill="var(--card-yellow)"/>
+          <path d="M14 18 18 18 19 29 13 29Z" fill="#9d6b50" />
+          <path d="M3 13 8 4 18 2 27 8 30 18 22 24 12 23 4 19Z" fill="#4e9b74" />
+          <path d="M8 4 18 2 16 13 3 13Z" fill="#9cd5a3" />
+          <path d="M18 2 27 8 30 18 16 13Z" fill="#72bc8a" />
+          <path d="M3 13 16 13 12 23 4 19Z" fill="#65af7e" />
+          <path d="M16 13 30 18 22 24 12 23Z" fill="#3c896b" />
+          <path d="M9 9 12 7 15 10 12 13Z" fill="#f5c4ae" />
         </svg>
         <span class="logo-text">一座岛</span>
       </router-link>
@@ -94,17 +96,18 @@ const timeStr = computed(() => {
   position: sticky;
   top: 0;
   z-index: var(--z-sidebar);
-  background: var(--c-bg-warm);
-  border-bottom: 2px solid var(--c-border-card);
-  box-shadow: 0 2px 0 0 rgba(189, 174, 160, 0.2);
+  background: rgba(255, 250, 238, .96);
+  border-bottom: 1px solid #e9ddc9;
+  box-shadow: 0 5px 20px rgba(104, 81, 55, .05);
+  backdrop-filter: blur(12px);
 }
 
 .nav-inner {
-  max-width: 1100px;
+  max-width: 1210px;
   margin: 0 auto;
   display: flex;
   align-items: center;
-  height: 60px;
+  height: 72px;
   padding: 0 var(--space-lg);
   gap: var(--space-md);
 }
@@ -113,15 +116,15 @@ const timeStr = computed(() => {
 .nav-logo {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
   text-decoration: none;
   flex-shrink: 0;
 }
-.nav-logo:hover { opacity: 0.7; }
+.nav-logo:hover { opacity: .75; }
 .logo-text {
   font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 800;
+  font-size: 1.14rem;
+  font-weight: 900;
   color: var(--c-text-heading);
 }
 
@@ -129,7 +132,7 @@ const timeStr = computed(() => {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   flex: 1;
   justify-content: center;
 }
@@ -138,12 +141,12 @@ const timeStr = computed(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 18px;
+  padding: 10px 14px;
   border: none;
   background: transparent;
-  border-radius: var(--radius-pill);
+  border-radius: 10px 15px 10px 14px;
   font-family: var(--font-body);
-  font-size: 0.92rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--c-text-body);
   cursor: pointer;
@@ -151,7 +154,7 @@ const timeStr = computed(() => {
   white-space: nowrap;
 }
 .nav-item:hover {
-  background: rgba(189, 174, 160, 0.15);
+  background: var(--c-sidebar-hover);
   color: var(--c-text-heading);
 }
 .nav-item:active { transform: translateY(1px); }
@@ -161,10 +164,9 @@ const timeStr = computed(() => {
 }
 
 .nav-item.active {
-  color: var(--c-text-heading);
-  background: var(--c-bg-content);
-  box-shadow: inset 0 2px 0 0 var(--c-shadow-btn);
-  transform: translateY(1px);
+  color: #286b55;
+  background: var(--c-sidebar-active);
+  box-shadow: 0 3px 0 #b9d9bf;
 }
 
 .nav-icon {
@@ -180,29 +182,35 @@ const timeStr = computed(() => {
 }
 .clock-time {
   font-family: var(--font-display);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 800;
   color: var(--c-text-muted);
-  background: var(--c-bg-content);
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--c-border-card);
+  background: #f4ebd8;
+  padding: 7px 12px;
+  border-radius: 10px 14px 10px 13px;
+  border: 1px solid #eadbc2;
 }
 
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .nav-inner {
-    height: 50px;
-    padding: 0 var(--space-sm);
-    gap: var(--space-xs);
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 9px var(--space-md) 8px;
   }
-  .logo-text { display: none; }
+  .nav-logo { grid-column: 1; }
+  .nav-clock { grid-column: 2; grid-row: 1; }
+  .nav-links { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; min-width: 0; overflow-x: auto; padding: 5px 1px 7px; scrollbar-width: none; }
+  .nav-links::-webkit-scrollbar { display: none; }
   .nav-item {
-    padding: 6px 10px;
-    font-size: 0.78rem;
-    gap: 4px;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    min-width: max-content;
+    gap: 5px;
   }
-  .nav-item .nav-icon { width: 15px; height: 15px; }
+  .nav-item .nav-icon { width: 16px; height: 16px; }
   .clock-time { font-size: 0.78rem; padding: 4px 10px; }
 }
 </style>

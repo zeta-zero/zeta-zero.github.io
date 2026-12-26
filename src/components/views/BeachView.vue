@@ -178,6 +178,11 @@ onBeforeUnmount(() => tide?.cancel())
           <div><h2>2048</h2><p>来一局数字合并</p></div>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12H19M12 5L19 12L12 19"/></svg>
         </RouterLink>
+        <RouterLink to="/relax/life" class="game-link life-link">
+          <img src="/assets/icons/icon-beach-lifesim.svg" alt="" width="68" height="68"/>
+          <div><h2>人生模拟器</h2><p>抽取天赋，重选人生</p></div>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12H19M12 5L19 12L12 19"/></svg>
+        </RouterLink>
       </aside>
     </div>
   </div>
@@ -292,6 +297,9 @@ onBeforeUnmount(() => tide?.cancel())
 .game-link h2 { font: 900 32px/1.1 var(--display); }
 .game-link svg:first-child { width: 27%; max-width: 95px; }
 .game-link svg:last-child { margin-left: auto; }
+.life-link { background: #fff1c9; gap: 12px; }
+.life-link img { width: min(23%, 68px); height: auto; transform: rotate(-12deg); }
+.life-link h2 { font-size: clamp(19px, 3vw, 24px); }
 @media (hover: hover) and (pointer: fine) {
   .spot:hover .mound, .dug:hover .treasure, .slots button:enabled:hover svg { transform: translateY(-4px) rotate(-5deg); }
   .spot:hover .shine { transform: rotate(36deg) scale(1.2); }

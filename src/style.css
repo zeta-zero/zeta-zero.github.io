@@ -122,3 +122,34 @@ main:focus { outline: none }
     animation-delay: 0s !important;
   }
 }
+
+/* ============================================================
+   KaTeX Formula Elegance (Global)
+   ============================================================ */
+.katex {
+  font-size: 1.05em;
+  text-rendering: auto;
+  font-family: KaTeX_Main, 'Times New Roman', serif;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+  margin: 0 !important;
+}
+
+.katex-display-wrapper {
+  margin: 20px 0;
+  width: 100%;
+}
+
+.katex-display-card {
+  position: relative;
+  background: #fffdf9;
+  border: 1px solid #d4e8ed;
+  border-radius: 14px 22px 14px 20px;
+  box-shadow: 0 3px 0 #eaf3f5;
+  padding: 12px clamp(10px, 3vw, 24px);
+  overflow-x: auto;
+}
