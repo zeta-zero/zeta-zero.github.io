@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .claude/settings.local.json
+
+# Local build copies and editor backups
+/dist2/
+*~
